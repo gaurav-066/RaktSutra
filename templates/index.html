@@ -118,62 +118,6 @@
 
   <div class="container-fluid px-4 py-4">
 
-    <!-- KPI Metric Cards -->
-    <div class="row g-3 mb-4">
-      <div class="col-md-3">
-        <div class="card stat-card p-3 bg-white">
-          <div class="d-flex align-items-center">
-            <div class="stat-icon bg-danger-subtle text-danger me-3">
-              <i class="bi bi-people-fill"></i>
-            </div>
-            <div>
-              <div class="text-muted small text-uppercase fw-semibold">Registered Donors</div>
-              <h3 class="mb-0 fw-bold" id="kpi-donors">--</h3>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card stat-card p-3 bg-white">
-          <div class="d-flex align-items-center">
-            <div class="stat-icon bg-primary-subtle text-primary me-3">
-              <i class="bi bi-hospital"></i>
-            </div>
-            <div>
-              <div class="text-muted small text-uppercase fw-semibold">Blood Centres</div>
-              <h3 class="mb-0 fw-bold" id="kpi-centres">--</h3>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card stat-card p-3 bg-white">
-          <div class="d-flex align-items-center">
-            <div class="stat-icon bg-success-subtle text-success me-3">
-              <i class="bi bi-calendar-event"></i>
-            </div>
-            <div>
-              <div class="text-muted small text-uppercase fw-semibold">Active Camps</div>
-              <h3 class="mb-0 fw-bold" id="kpi-camps">--</h3>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card stat-card p-3 bg-white border-start border-danger border-4">
-          <div class="d-flex align-items-center">
-            <div class="stat-icon bg-warning-subtle text-warning me-3">
-              <i class="bi bi-exclamation-triangle-fill"></i>
-            </div>
-            <div>
-              <div class="text-muted small text-uppercase fw-semibold">Shortage Alert</div>
-              <h6 class="mb-0 fw-bold text-danger" id="kpi-shortage">Scanning...</h6>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- Navigation Tabs -->
     <ul class="nav nav-pills mb-3 bg-white p-2 rounded shadow-sm border" id="pills-tab" role="tablist">
       <li class="nav-item">
@@ -186,32 +130,6 @@
           <i class="bi bi-person-plus-fill me-1"></i> Donor Registration
         </button>
       </li>
-      <li class="nav-item">
-        <button class="nav-link" id="tab-eligibility-btn" data-bs-toggle="pill" data-bs-target="#tab-eligibility" type="button">
-          <i class="bi bi-clipboard2-check-fill me-1"></i> Eligibility Self-Check
-        </button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" id="tab-banks-btn" data-bs-toggle="pill" data-bs-target="#tab-banks" type="button">
-          <i class="bi bi-search me-1"></i> Find Blood Banks
-        </button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" id="tab-donors-btn" data-bs-toggle="pill" data-bs-target="#tab-donors" type="button">
-          <i class="bi bi-person-lines-fill me-1"></i> Find Donors
-        </button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" id="tab-stock-btn" data-bs-toggle="pill" data-bs-target="#tab-stock" type="button">
-          <i class="bi bi-grid-3x3-gap me-1"></i> Stock Matrix
-        </button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" id="tab-camps-btn" data-bs-toggle="pill" data-bs-target="#tab-camps" type="button">
-          <i class="bi bi-geo-alt me-1"></i> Camps & Booking
-        </button>
-      </li>
-
       <li class="nav-item">
         <button class="nav-link" id="tab-sql-btn" data-bs-toggle="pill" data-bs-target="#tab-sql" type="button">
           <i class="bi bi-terminal-fill me-1"></i> SQL Console
@@ -486,280 +404,7 @@
       </div>
 
       <!-- ======================================================= -->
-      <!-- TAB 3: ELIGIBILITY SELF-CHECK QUESTIONNAIRE             -->
-      <!-- ======================================================= -->
-      <div class="tab-pane fade" id="tab-eligibility" role="tabpanel">
-        <div class="row justify-content-center">
-          <div class="col-lg-8">
-            <div class="card shadow-sm border-0">
-              <div class="card-body p-4">
-                <h5 class="card-title fw-bold text-danger mb-4">
-                  <i class="bi bi-clipboard2-pulse-fill me-2"></i>Donor Screening & Eligibility Evaluation
-                </h5>
-
-                <div class="mb-3">
-                  <label class="form-label small fw-semibold">Select Donor for Evaluation</label>
-                  <select class="form-select form-select-sm" id="eligibility-donor-select"></select>
-                </div>
-
-                <form id="form-eligibility">
-                  <div id="questions-container" class="border rounded p-3 bg-light mb-3">
-                    <div class="text-muted small">Loading screening questions from database...</div>
-                  </div>
-                  <button type="submit" class="btn btn-primary fw-semibold px-4">Evaluate Eligibility</button>
-                </form>
-
-                <div id="eligibility-feedback" class="mt-3"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ======================================================= -->
-      <!-- TAB 4: FIND BLOOD BANKS                                 -->
-      <!-- ======================================================= -->
-      <div class="tab-pane fade" id="tab-banks" role="tabpanel">
-        <div class="card shadow-sm border-0 mb-4">
-          <div class="card-body p-4">
-            <h5 class="card-title fw-bold text-danger mb-3">
-              <i class="bi bi-geo-fill me-2"></i>Find Compatible Blood Banks
-            </h5>
-            <div class="row g-3 align-items-end">
-              <div class="col-md-3">
-                <label class="form-label fw-semibold small">Patient Blood Group</label>
-                <select class="form-select" id="bank-blood-group">
-                  <option value="A+" selected>A+</option>
-                  <option value="A-">A-</option>
-                  <option value="B+">B+</option>
-                  <option value="B-">B-</option>
-                  <option value="O+">O+</option>
-                  <option value="O-">O-</option>
-                  <option value="AB+">AB+</option>
-                  <option value="AB-">AB-</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label fw-semibold small">Reference Location</label>
-                <select class="form-select" id="bank-location-preset">
-                  <option value="26.9124,75.7873" selected>Jaipur District Center (26.9124, 75.7873)</option>
-                  <option value="26.8500,75.8000">Aravali City Hospital (Org #9)</option>
-                  <option value="25.2138,75.8647">Kota District Center</option>
-                  <option value="19.0760,72.8777">Mumbai District Center</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold small">Search Radius: <span id="bank-radius-val" class="text-danger fw-bold">25</span> km</label>
-                <input type="range" class="form-range" id="bank-radius" min="5" max="100" step="5" value="25">
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-danger w-100 fw-semibold" id="btn-search-banks">
-                  <i class="bi bi-search me-1"></i> Search
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card shadow-sm border-0">
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0" id="table-banks">
-                <thead class="table-light">
-                  <tr>
-                    <th>Bank Name</th>
-                    <th>Type</th>
-                    <th>Phone</th>
-                    <th>Distance (km)</th>
-                    <th>Compatible Units</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr><td colspan="6" class="text-center py-4 text-muted">Click Search to load nearby blood centres</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ======================================================= -->
-      <!-- TAB 5: FIND DONORS                                      -->
-      <!-- ======================================================= -->
-      <div class="tab-pane fade" id="tab-donors" role="tabpanel">
-        <div class="card shadow-sm border-0 mb-4">
-          <div class="card-body p-4">
-            <h5 class="card-title fw-bold text-danger mb-3">
-              <i class="bi bi-person-check-fill me-2"></i>Find Active & Cooldown-Cleared Donors
-            </h5>
-            <div class="row g-3 align-items-end">
-              <div class="col-md-3">
-                <label class="form-label fw-semibold small">Required Blood Group</label>
-                <select class="form-select" id="donor-blood-group">
-                  <option value="A+" selected>A+</option>
-                  <option value="A-">A-</option>
-                  <option value="B+">B+</option>
-                  <option value="B-">B-</option>
-                  <option value="O+">O+</option>
-                  <option value="O-">O-</option>
-                  <option value="AB+">AB+</option>
-                  <option value="AB-">AB-</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label fw-semibold small">Location</label>
-                <select class="form-select" id="donor-location-preset">
-                  <option value="26.9124,75.7873" selected>Jaipur District Center (26.9124, 75.7873)</option>
-                  <option value="26.8500,75.8000">Aravali City Hospital (Org #9)</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold small">Radius: <span id="donor-radius-val" class="text-danger fw-bold">25</span> km</label>
-                <input type="range" class="form-range" id="donor-radius" min="5" max="50" step="5" value="25">
-              </div>
-              <div class="col-md-2">
-                <button class="btn btn-danger w-100 fw-semibold" id="btn-search-donors">
-                  <i class="bi bi-search me-1"></i> Search Donors
-                </button>
-              </div>
-            </div>
-            <div class="alert alert-info mt-3 py-2 small mb-0">
-              <i class="bi bi-shield-lock-fill me-1"></i> <strong>Privacy Enforced:</strong> Per system policy, only first names and distance are displayed until a donor officially accepts an OTP-verified blood request.
-            </div>
-          </div>
-        </div>
-
-        <div class="card shadow-sm border-0">
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0" id="table-donors">
-                <thead class="table-light">
-                  <tr>
-                    <th>Donor ID</th>
-                    <th>First Name</th>
-                    <th>Blood Group</th>
-                    <th>Distance (km)</th>
-                    <th>Eligibility Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr><td colspan="5" class="text-center py-4 text-muted">Click Search Donors to query</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ======================================================= -->
-      <!-- TAB 6: STOCK MATRIX                                     -->
-      <!-- ======================================================= -->
-      <div class="tab-pane fade" id="tab-stock" role="tabpanel">
-        <div class="card shadow-sm border-0 mb-4">
-          <div class="card-body p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <h5 class="card-title fw-bold text-danger mb-0">
-                <i class="bi bi-grid-3x3-gap-fill me-2"></i>Blood Stock Inventory Matrix
-              </h5>
-              <div class="d-flex align-items-center">
-                <label class="me-2 small fw-semibold">District:</label>
-                <select class="form-select form-select-sm w-auto" id="stock-district">
-                  <option value="Jaipur" selected>Jaipur</option>
-                  <option value="Kota">Kota</option>
-                  <option value="Mumbai">Mumbai</option>
-                  <option value="Pune">Pune</option>
-                </select>
-                <button class="btn btn-sm btn-outline-danger ms-2" id="btn-refresh-stock">
-                  <i class="bi bi-arrow-clockwise"></i>
-                </button>
-              </div>
-            </div>
-            <div id="stock-shortage-alert"></div>
-            <div class="table-responsive">
-              <table class="table table-bordered table-hover align-middle text-center mb-0" id="table-stock-matrix">
-                <thead class="table-light">
-                  <tr>
-                    <th class="text-start">Blood Bank</th>
-                    <th>A+</th>
-                    <th>A-</th>
-                    <th>B+</th>
-                    <th>B-</th>
-                    <th>O+</th>
-                    <th>O-</th>
-                    <th>AB+</th>
-                    <th>AB-</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr><td colspan="9" class="text-center py-4 text-muted">Loading inventory data...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ======================================================= -->
-      <!-- TAB 7: CAMPS & SEAT BOOKING                             -->
-      <!-- ======================================================= -->
-      <div class="tab-pane fade" id="tab-camps" role="tabpanel">
-        <div class="row g-4">
-          <div class="col-lg-8">
-            <div class="card shadow-sm border-0">
-              <div class="card-body p-4">
-                <h5 class="card-title fw-bold text-danger mb-3">
-                  <i class="bi bi-calendar2-heart-fill me-2"></i>Upcoming Blood Donation Camps
-                </h5>
-                <div class="table-responsive">
-                  <table class="table table-hover align-middle mb-0" id="table-camps">
-                    <thead class="table-light">
-                      <tr>
-                        <th>Camp Title</th>
-                        <th>Date</th>
-                        <th>Venue</th>
-                        <th>Conducted By</th>
-                        <th>Seats Left</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr><td colspan="6" class="text-center py-4 text-muted">Loading camps...</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="col-lg-4">
-            <div class="card shadow-sm border-0">
-              <div class="card-body p-4">
-                <h5 class="card-title fw-bold text-primary mb-3">
-                  <i class="bi bi-ticket-perforated-fill me-2"></i>Book a Camp Seat
-                </h5>
-                <form id="form-book-camp">
-                  <div class="mb-3">
-                    <label class="form-label small fw-semibold">Camp</label>
-                    <select class="form-select form-select-sm" id="book-camp-select" required></select>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label small fw-semibold">Donor ID</label>
-                    <input type="number" class="form-control form-control-sm" id="book-donor-id" value="32" placeholder="e.g. 32" required>
-                    <div class="form-text small">Donor 32 is eligible; Donor 17 is within cooldown (expected to fail).</div>
-                  </div>
-                  <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">Confirm Booking</button>
-                </form>
-                <div id="booking-feedback" class="mt-3"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-
-
-      <!-- ======================================================= -->
-      <!-- TAB 9: INTERACTIVE SQL CONSOLE                          -->
+      <!-- TAB 3: INTERACTIVE SQL CONSOLE                          -->
       <!-- ======================================================= -->
       <div class="tab-pane fade" id="tab-sql" role="tabpanel">
         <div class="card shadow-sm border-0 mb-4">
@@ -776,7 +421,7 @@
               </div>
             </div>
             
-            <textarea class="form-control sql-editor mb-3" id="sql-input" placeholder="Type your SQL command here (SELECT, CALL, INSERT, UPDATE, EXPLAIN)...">SELECT * FROM v_home_stats;</textarea>
+            <textarea class="form-control sql-editor mb-3" id="sql-input" placeholder="Type your SQL command here (SELECT, CALL, INSERT, UPDATE, EXPLAIN)...">SELECT * FROM v_open_requests;</textarea>
             
             <div class="d-flex justify-content-between align-items-center">
               <div class="text-muted small">
@@ -816,27 +461,9 @@
     let activeRequestId = null;
 
     document.addEventListener("DOMContentLoaded", function () {
-      loadStats();
       loadLocations();
-      loadStockMatrix();
-      loadCamps();
       loadPresets();
-      loadEligibilityQuestions();
       loadOpenRequests();
-
-      // Sliders label updates
-      document.getElementById("bank-radius").addEventListener("input", e => {
-        document.getElementById("bank-radius-val").textContent = e.target.value;
-      });
-      document.getElementById("donor-radius").addEventListener("input", e => {
-        document.getElementById("donor-radius-val").textContent = e.target.value;
-      });
-
-      // Search Banks & Donors
-      document.getElementById("btn-search-banks").addEventListener("click", searchBanks);
-      document.getElementById("btn-search-donors").addEventListener("click", searchDonors);
-      document.getElementById("btn-refresh-stock").addEventListener("click", loadStockMatrix);
-      document.getElementById("stock-district").addEventListener("change", loadStockMatrix);
 
       // Existing Requests dropdown
       document.getElementById("existing-request-select").addEventListener("change", function () {
@@ -845,9 +472,6 @@
         }
       });
       document.getElementById("btn-refresh-open-requests").addEventListener("click", loadOpenRequests);
-
-      // Camp Booking Form
-      document.getElementById("form-book-camp").addEventListener("submit", bookCampSubmit);
 
       // Core Flow 1: Request & OTP
       document.getElementById("btn-send-req-otp").addEventListener("click", sendRequesterOTP);
@@ -858,9 +482,6 @@
       // Core Flow 2: Donor Registration
       document.getElementById("form-register-donor").addEventListener("submit", registerDonorSubmit);
       document.getElementById("btn-verify-donor-otp").addEventListener("click", verifyDonorOTP);
-
-      // Core Flow 3: Eligibility Self Check
-      document.getElementById("form-eligibility").addEventListener("submit", submitEligibilityAnswers);
 
       // SQL Runner
       document.getElementById("btn-run-sql").addEventListener("click", runSQL);
@@ -874,19 +495,7 @@
       });
     });
 
-    // 1. KPI Stats
-    function loadStats() {
-      fetch("/api/stats")
-        .then(r => r.json())
-        .then(data => {
-          document.getElementById("kpi-donors").textContent = data.registered_donors || 0;
-          document.getElementById("kpi-centres").textContent = data.blood_centres || 0;
-          document.getElementById("kpi-camps").textContent = data.camps || 0;
-        })
-        .catch(err => console.error("Error loading stats:", err));
-    }
-
-    // 2. Locations (Districts & Hospitals)
+    // Locations (Districts & Hospitals)
     function loadLocations() {
       fetch("/api/locations")
         .then(r => r.json())
@@ -1136,8 +745,6 @@
           pendingDonorPhone = payload.phone;
           document.getElementById("donor-reg-otp-box").style.display = "block";
           document.getElementById("reg-verify-otp-input").value = res.demo_otp || "";
-          loadStats();
-          loadEligibilityQuestions();
         } else {
           feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-octagon-fill me-1"></i> <strong>Trigger / Constraint Rejection:</strong> ${res.error_message}</div>`;
         }
@@ -1161,240 +768,6 @@
         } else {
           feedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i> ${res.error_message}</span>`;
         }
-      });
-    }
-
-    // =========================================================
-    // FLOW 3: ELIGIBILITY SELF-CHECK
-    // =========================================================
-    function loadEligibilityQuestions() {
-      fetch("/api/eligibility/questions")
-        .then(r => r.json())
-        .then(questions => {
-          const container = document.getElementById("questions-container");
-          container.innerHTML = questions.map(q => `
-            <div class="row align-items-center py-2 border-bottom">
-              <div class="col-md-9 small">
-                <span class="fw-bold me-2">Q${q.question_id}:</span> ${q.question_text}
-                <div class="text-muted" style="font-size:0.75rem;">Disqualifying: <strong>${q.disqualifying_answer}</strong> &rarr; ${q.outcome} ${q.deferral_days ? '(' + q.deferral_days + ' days)' : ''}</div>
-              </div>
-              <div class="col-md-3 text-end">
-                <div class="btn-group btn-group-sm" role="group">
-                  <input type="radio" class="btn-check" name="q_${q.question_id}" id="q_${q.question_id}_no" value="No" checked>
-                  <label class="btn btn-outline-success" for="q_${q.question_id}_no">No</label>
-                  <input type="radio" class="btn-check" name="q_${q.question_id}" id="q_${q.question_id}_yes" value="Yes">
-                  <label class="btn btn-outline-danger" for="q_${q.question_id}_yes">Yes</label>
-                </div>
-              </div>
-            </div>
-          `).join("");
-        });
-
-      // Populate donors list in eligibility tab
-      fetch("/api/donors-list")
-        .then(r => r.json())
-        .then(donors => {
-          const select = document.getElementById("eligibility-donor-select");
-          select.innerHTML = donors.map(d => `<option value="${d.donor_id}">#${d.donor_id} - ${d.name} (${d.blood_group}, ${d.status})</option>`).join("");
-        });
-    }
-
-    function submitEligibilityAnswers(e) {
-      e.preventDefault();
-      const donorId = document.getElementById("eligibility-donor-select").value;
-      const answers = {};
-      for (let i = 1; i <= 9; i++) {
-        const checked = document.querySelector(`input[name="q_${i}"]:checked`);
-        answers[i] = checked ? checked.value : "No";
-      }
-
-      const feedback = document.getElementById("eligibility-feedback");
-      feedback.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Evaluating eligibility via sp_evaluate_eligibility...';
-
-      fetch("/api/eligibility/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ donor_id: donorId, answers: answers })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.success) {
-          const badgeClass = res.result === 'Eligible' ? 'bg-success' : res.result === 'Deferred' ? 'bg-warning text-dark' : 'bg-danger';
-          feedback.innerHTML = `
-            <div class="alert alert-light border py-3">
-              <h6>Outcome: <span class="badge ${badgeClass} fs-6">${res.result}</span></h6>
-              <div class="small text-muted">
-                ${res.deferred_until ? `Donor deferred until: <strong>${res.deferred_until}</strong>. Next eligible date updated.` : 'Donor status updated.'}
-              </div>
-            </div>
-          `;
-        } else {
-          feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${res.error_message}</div>`;
-        }
-      });
-    }
-
-    // =========================================================
-    // SEARCH & ANALYTICS
-    // =========================================================
-    function searchBanks() {
-      const group = document.getElementById("bank-blood-group").value;
-      const [lat, lng] = document.getElementById("bank-location-preset").value.split(",");
-      const radius = document.getElementById("bank-radius").value;
-      const tbody = document.querySelector("#table-banks tbody");
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Searching nearby blood banks...</td></tr>';
-
-      fetch(`/api/find-banks?blood_group=${encodeURIComponent(group)}&lat=${lat}&lng=${lng}&radius=${radius}`)
-        .then(r => r.json())
-        .then(res => {
-          if (!res.success || !res.data || res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-warning">No blood banks found with compatible stock in this radius.</td></tr>';
-            return;
-          }
-          tbody.innerHTML = res.data.map(b => `
-            <tr>
-              <td class="fw-semibold text-dark">${b.name}</td>
-              <td><span class="badge ${b.ownership === 'Govt' ? 'bg-primary' : b.ownership === 'Charitable' ? 'bg-success' : 'bg-secondary'}">${b.ownership}</span></td>
-              <td><code>${b.phone}</code></td>
-              <td><span class="fw-bold text-danger">${b.distance_km}</span> km</td>
-              <td><span class="badge bg-danger fs-6">${b.compatible_units} units</span></td>
-              <td><span class="badge bg-success-subtle text-success">Available</span></td>
-            </tr>
-          `).join("");
-        })
-        .catch(err => {
-          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">Error: ${err.message}</td></tr>`;
-        });
-    }
-
-    function searchDonors() {
-      const group = document.getElementById("donor-blood-group").value;
-      const [lat, lng] = document.getElementById("donor-location-preset").value.split(",");
-      const radius = document.getElementById("donor-radius").value;
-      const tbody = document.querySelector("#table-donors tbody");
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Searching eligible donors...</td></tr>';
-
-      fetch(`/api/find-donors?blood_group=${encodeURIComponent(group)}&lat=${lat}&lng=${lng}&radius=${radius}`)
-        .then(r => r.json())
-        .then(res => {
-          if (!res.success || !res.data || res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-warning">No eligible donors found within this radius.</td></tr>';
-            return;
-          }
-          tbody.innerHTML = res.data.map(d => `
-            <tr>
-              <td><code>#${d.donor_id}</code></td>
-              <td class="fw-semibold">${d.first_name}</td>
-              <td><span class="badge bg-danger-subtle text-danger fw-bold">${d.blood_group}</span></td>
-              <td><span class="fw-bold">${d.distance_km}</span> km</td>
-              <td><span class="badge bg-success">Active & Eligible</span></td>
-            </tr>
-          `).join("");
-        })
-        .catch(err => {
-          tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">Error: ${err.message}</td></tr>`;
-        });
-    }
-
-    function loadStockMatrix() {
-      const district = document.getElementById("stock-district").value;
-      const tbody = document.querySelector("#table-stock-matrix tbody");
-      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">Loading inventory...</td></tr>';
-
-      fetch(`/api/inventory?district=${encodeURIComponent(district)}`)
-        .then(r => r.json())
-        .then(data => {
-          const shortageAlert = document.getElementById("stock-shortage-alert");
-          const kpiShortage = document.getElementById("kpi-shortage");
-          if (data.shortages && data.shortages.length > 0) {
-            const list = data.shortages.join(", ");
-            shortageAlert.innerHTML = `<div class="alert alert-danger py-2 small mb-3"><i class="bi bi-exclamation-octagon-fill me-1"></i> <strong>CRITICAL SHORTAGE in ${district}:</strong> Zero units available for blood group(s): <strong>${list}</strong></div>`;
-            kpiShortage.textContent = `${list} (0 units in ${district})`;
-          } else {
-            shortageAlert.innerHTML = `<div class="alert alert-success py-2 small mb-3"><i class="bi bi-check-circle-fill me-1"></i> All blood groups currently have units available in ${district}.</div>`;
-            kpiShortage.textContent = "Adequate Stock";
-            kpiShortage.className = "mb-0 fw-bold text-success";
-          }
-
-          if (!data.matrix || data.matrix.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">No records for this district.</td></tr>';
-            return;
-          }
-
-          tbody.innerHTML = data.matrix.map(row => `
-            <tr>
-              <td class="text-start fw-semibold">${row.bank}</td>
-              <td class="${row['A+'] == 0 ? 'text-danger fw-bold' : ''}">${row['A+']}</td>
-              <td class="${row['A-'] == 0 ? 'text-danger fw-bold' : ''}">${row['A-']}</td>
-              <td class="${row['B+'] == 0 ? 'text-danger fw-bold' : ''}">${row['B+']}</td>
-              <td class="${row['B-'] == 0 ? 'text-danger fw-bold' : ''}">${row['B-']}</td>
-              <td class="${row['O+'] == 0 ? 'text-danger fw-bold' : ''}">${row['O+']}</td>
-              <td class="${row['O-'] == 0 ? 'text-danger fw-bold' : ''}">${row['O-']}</td>
-              <td class="${row['AB+'] == 0 ? 'text-danger fw-bold' : ''}">${row['AB+']}</td>
-              <td class="${row['AB-'] == 0 ? 'text-danger fw-bold' : ''}">${row['AB-']}</td>
-            </tr>
-          `).join("");
-        });
-    }
-
-    function loadCamps() {
-      fetch("/api/camps")
-        .then(r => r.json())
-        .then(camps => {
-          const tbody = document.querySelector("#table-camps tbody");
-          const select = document.getElementById("book-camp-select");
-
-          if (!camps || camps.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No upcoming camps scheduled.</td></tr>';
-            return;
-          }
-
-          tbody.innerHTML = camps.map(c => `
-            <tr>
-              <td class="fw-semibold">${c.title}</td>
-              <td><code>${c.camp_date}</code></td>
-              <td>${c.venue}</td>
-              <td><small class="text-muted">${c.conducted_by}</small></td>
-              <td><span class="badge ${c.seats_left > 0 ? 'bg-success' : 'bg-danger'}">${c.seats_left} / ${c.capacity}</span></td>
-              <td>
-                <button class="btn btn-sm btn-outline-primary" onclick="selectCampForBooking(${c.camp_id})">Select</button>
-              </td>
-            </tr>
-          `).join("");
-
-          select.innerHTML = camps.map(c => `<option value="${c.camp_id}">#${c.camp_id} - ${c.title} (${c.seats_left} seats)</option>`).join("");
-        });
-    }
-
-    function selectCampForBooking(campId) {
-      document.getElementById("book-camp-select").value = campId;
-      document.getElementById("book-donor-id").focus();
-    }
-
-    // Camps seat booking feedback fix: treat success: true as positive confirmation!
-    function bookCampSubmit(e) {
-      e.preventDefault();
-      const campId = document.getElementById("book-camp-select").value;
-      const donorId = document.getElementById("book-donor-id").value;
-      const feedback = document.getElementById("booking-feedback");
-      feedback.innerHTML = '<div class="spinner-border spinner-border-sm text-primary" role="status"></div> Processing booking...';
-
-      fetch("/api/book-camp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ camp_id: campId, donor_id: donorId })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.success) {
-          feedback.innerHTML = `<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle-fill me-1"></i> ${res.message || 'Seat booked successfully! Transaction committed.'}</div>`;
-          loadCamps();
-        } else {
-          feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-x-circle-fill me-1"></i> <strong>Trigger/Constraint Rejection:</strong> ${res.error_message}</div>`;
-        }
-      })
-      .catch(err => {
-        feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0">Error: ${err.message}</div>`;
       });
     }
 

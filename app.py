@@ -53,68 +53,41 @@ BLOCKED_SQL_KEYWORDS = re.compile(r'\b(DROP\s+DATABASE|DROP\s+TABLE|TRUNCATE|ALT
 
 PRESET_QUERIES = [
     {
-        "category": "App Screens",
-        "title": "A1: Home Screen Counters",
-        "sql": "SELECT * FROM v_home_stats;"
-    },
-    {
-        "category": "App Screens",
-        "title": "A2: Who can donate red cells to an A+ patient?",
+        "category": "Lookup",
+        "title": "A1: Who can donate red cells to an A+ patient?",
         "sql": "SELECT c.donor_group AS can_donate_to_AplusPatient FROM Compatibility c WHERE c.recipient_group = 'A+' ORDER BY c.donor_group;"
     },
     {
-        "category": "App Screens",
-        "title": "A3: Nearby blood banks (Jaipur District Center, 25km)",
-        "sql": "CALL sp_find_banks('A+', 26.9124, 75.7873, 25);"
-    },
-    {
-        "category": "App Screens",
-        "title": "A4: Nearby compatible donors (Anonymized)",
-        "sql": "CALL sp_find_donors('A+', 26.9124, 75.7873, 25);"
+        "category": "Analytics",
+        "title": "B1: Open Emergency Requests (View)",
+        "sql": "SELECT * FROM v_open_requests;"
     },
     {
         "category": "Analytics",
-        "title": "B1: Stock Matrix across Jaipur Blood Banks",
-        "sql": """SELECT bank,
-       SUM(CASE WHEN blood_group = 'A+'  THEN units ELSE 0 END) AS `A+`,
-       SUM(CASE WHEN blood_group = 'A-'  THEN units ELSE 0 END) AS `A-`,
-       SUM(CASE WHEN blood_group = 'B+'  THEN units ELSE 0 END) AS `B+`,
-       SUM(CASE WHEN blood_group = 'B-'  THEN units ELSE 0 END) AS `B-`,
-       SUM(CASE WHEN blood_group = 'O+'  THEN units ELSE 0 END) AS `O+`,
-       SUM(CASE WHEN blood_group = 'O-'  THEN units ELSE 0 END) AS `O-`,
-       SUM(CASE WHEN blood_group = 'AB+' THEN units ELSE 0 END) AS `AB+`,
-       SUM(CASE WHEN blood_group = 'AB-' THEN units ELSE 0 END) AS `AB-`
-  FROM v_stock_by_bank_group
- WHERE district = 'Jaipur'
- GROUP BY bank ORDER BY bank;"""
+        "title": "B2: Request Funnel (Asked / Accepted / Declined)",
+        "sql": """SELECT r.request_id, r.patient_blood_grp, r.units_needed, r.status AS request_status,
+       COUNT(rc.contact_id) AS asked,
+       SUM(rc.status = 'Accepted') AS accepted,
+       SUM(rc.status = 'Declined') AS declined,
+       SUM(rc.status IN ('Sent','No Response')) AS no_answer
+  FROM Blood_Request r LEFT JOIN Request_Contact rc ON rc.request_id = r.request_id
+ GROUP BY r.request_id, r.patient_blood_grp, r.units_needed, r.status
+ ORDER BY r.request_id;"""
+    },
+    {
+        "category": "Privacy",
+        "title": "B3: Privacy Check (Accepted Contacts Only)",
+        "sql": "SELECT * FROM v_accepted_contacts;"
     },
     {
         "category": "Analytics",
-        "title": "B2: Shortage report (Zero units in Jaipur)",
-        "sql": """SELECT bg.group_code AS out_of_stock_in_jaipur
-  FROM Blood_Group bg
- WHERE NOT EXISTS (SELECT 1 FROM v_stock_by_bank_group s
-                    WHERE s.district = 'Jaipur' AND s.blood_group = bg.group_code);"""
+        "title": "B4: Unreachable Donors (Unverified Phone)",
+        "sql": "SELECT donor_id, name, blood_group, phone_verified FROM Donor WHERE phone_verified = FALSE;"
     },
     {
-        "category": "Analytics",
-        "title": "B3: Units expiring in next 7 days",
-        "sql": """SELECT o.name AS bank, COUNT(*) AS units_expiring, MIN(u.expires_on) AS first_expiry
-  FROM Blood_Unit u JOIN Organization o ON o.org_id = u.org_id
- WHERE u.status = 'Available' AND u.expires_on BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY
- GROUP BY o.org_id, o.name
-HAVING COUNT(*) >= 1
- ORDER BY first_expiry;"""
-    },
-    {
-        "category": "Analytics",
-        "title": "B4: Donor Leaderboard (Window function: RANK)",
-        "sql": """SELECT RANK() OVER (ORDER BY donations DESC, points DESC) AS position,
-       name, blood_group, donations, points, tier
-  FROM v_donor_tiers
- WHERE donations > 0
- ORDER BY position, name
- LIMIT 10;"""
+        "category": "Audit",
+        "title": "B5: Audit Trail (Trigger Logs)",
+        "sql": "SELECT * FROM Audit_Log ORDER BY audit_id;"
     },
     {
         "category": "Integrity Trigger Tests",
@@ -129,13 +102,8 @@ VALUES ('Too Young', CURDATE() - INTERVAL 16 YEAR, 'Male', 'O+', '9222222201', 1
 VALUES ('Bad Phone', CURDATE() - INTERVAL 30 YEAR, 'Male', 'O+', '12345', 1, 26.9, 75.8);"""
     },
     {
-        "category": "Integrity Trigger Tests",
-        "title": "C3: Cooldown Violation Rejection (Expected to FAIL)",
-        "sql": "INSERT INTO Donation (donor_id, org_id, donation_date, volume_ml) VALUES (17, 1, CURDATE(), 450);"
-    },
-    {
         "category": "Performance (EXPLAIN)",
-        "title": "E1: Query Plan with idx_donor_search",
+        "title": "D1: Query Plan with idx_donor_search",
         "sql": """EXPLAIN SELECT donor_id FROM Donor
  WHERE status = 'Active' AND blood_group = 'O+' AND (next_eligible_date IS NULL OR next_eligible_date <= CURDATE());"""
     }
@@ -147,11 +115,6 @@ VALUES ('Bad Phone', CURDATE() - INTERVAL 30 YEAR, 'Male', 'O+', '12345', 1, 26.
 def index():
     return render_template("index.html")
 
-@app.route("/api/stats")
-def get_stats():
-    rows = db.query("SELECT * FROM v_home_stats")
-    return jsonify(rows[0] if rows else {"registered_donors": 0, "blood_centres": 0, "camps": 0})
-
 @app.route("/api/locations")
 def get_locations():
     districts = db.query("SELECT district_id, name, latitude, longitude FROM District ORDER BY name")
@@ -160,11 +123,6 @@ def get_locations():
         "districts": districts,
         "hospitals": hospitals
     })
-
-@app.route("/api/donors-list")
-def get_donors_list():
-    rows = db.query("SELECT donor_id, name, blood_group, status FROM Donor ORDER BY donor_id")
-    return jsonify(rows)
 
 @app.route("/api/open-requests")
 def get_open_requests():
@@ -180,123 +138,8 @@ def get_open_requests():
     """)
     return jsonify(rows)
 
-# --- Search Endpoints (with robust 400 validation) ---
-
-@app.route("/api/find-banks")
-def find_banks():
-    blood_group = clean_blood_group(request.args.get("blood_group", "A+"))
-    if not blood_group:
-        return jsonify({"success": False, "error_message": "Invalid blood group code"}), 400
-
-    lat, err = parse_float_param(request.args.get("lat"), "lat", default=26.9124, min_val=-90, max_val=90)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    lng, err = parse_float_param(request.args.get("lng"), "lng", default=75.7873, min_val=-180, max_val=180)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    radius, err = parse_int_param(request.args.get("radius"), "radius", default=25, min_val=1, max_val=200)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    result = db.call_procedure("sp_find_banks", [blood_group, lat, lng, radius])
-    return jsonify(result)
-
-@app.route("/api/find-donors")
-def find_donors():
-    blood_group = clean_blood_group(request.args.get("blood_group", "A+"))
-    if not blood_group:
-        return jsonify({"success": False, "error_message": "Invalid blood group code"}), 400
-
-    lat, err = parse_float_param(request.args.get("lat"), "lat", default=26.9124, min_val=-90, max_val=90)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    lng, err = parse_float_param(request.args.get("lng"), "lng", default=75.7873, min_val=-180, max_val=180)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    radius, err = parse_int_param(request.args.get("radius"), "radius", default=25, min_val=1, max_val=200)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    result = db.call_procedure("sp_find_donors", [blood_group, lat, lng, radius])
-    return jsonify(result)
-
-@app.route("/api/inventory")
-def get_inventory():
-    district = request.args.get("district", "Jaipur").strip()
-    sql = """
-        SELECT bank,
-               SUM(CASE WHEN blood_group = 'A+'  THEN units ELSE 0 END) AS `A+`,
-               SUM(CASE WHEN blood_group = 'A-'  THEN units ELSE 0 END) AS `A-`,
-               SUM(CASE WHEN blood_group = 'B+'  THEN units ELSE 0 END) AS `B+`,
-               SUM(CASE WHEN blood_group = 'B-'  THEN units ELSE 0 END) AS `B-`,
-               SUM(CASE WHEN blood_group = 'O+'  THEN units ELSE 0 END) AS `O+`,
-               SUM(CASE WHEN blood_group = 'O-'  THEN units ELSE 0 END) AS `O-`,
-               SUM(CASE WHEN blood_group = 'AB+' THEN units ELSE 0 END) AS `AB+`,
-               SUM(CASE WHEN blood_group = 'AB-' THEN units ELSE 0 END) AS `AB-`
-          FROM v_stock_by_bank_group
-         WHERE district = %s
-         GROUP BY bank ORDER BY bank;
-    """
-    rows = db.query(sql, (district,))
-    
-    shortage_sql = """
-        SELECT bg.group_code AS out_of_stock
-          FROM Blood_Group bg
-         WHERE NOT EXISTS (SELECT 1 FROM v_stock_by_bank_group s
-                            WHERE s.district = %s AND s.blood_group = bg.group_code);
-    """
-    shortages = db.query(shortage_sql, (district,))
-    return jsonify({
-        "matrix": rows,
-        "shortages": [s["out_of_stock"] for s in shortages]
-    })
-
-@app.route("/api/camps")
-def get_camps():
-    rows = db.query("""
-        SELECT camp_id, title, camp_date, venue, district, conducted_by, capacity, seats_left
-          FROM v_upcoming_camps
-         ORDER BY camp_date;
-    """)
-    return jsonify(rows)
-
-@app.route("/api/book-camp", methods=["POST"])
-def book_camp():
-    data = request.json or {}
-    camp_id, err = parse_int_param(data.get("camp_id"), "camp_id", required=True)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    donor_id, err = parse_int_param(data.get("donor_id"), "donor_id", required=True)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-    
-    result = db.call_procedure("sp_book_camp", [camp_id, donor_id])
-    if result.get("success"):
-        return jsonify({
-            "success": True,
-            "message": f"Camp #{camp_id} booked successfully for Donor #{donor_id}! Concurrency lock released."
-        })
-    return jsonify(result), 400
-
-@app.route("/api/leaderboard")
-def get_leaderboard():
-    rows = db.query("""
-        SELECT RANK() OVER (ORDER BY donations DESC, points DESC) AS position,
-               donor_id, name, blood_group, donations, points, tier
-          FROM v_donor_tiers
-         WHERE donations > 0
-         ORDER BY position, name
-         LIMIT 15;
-    """)
-    return jsonify(rows)
-
 # =====================================================================
-# THE 5 CORE FLOWS: OTP, REGISTRATION, REQUEST, EXPAND, ELIGIBILITY
+# CORE FLOWS: OTP, REGISTRATION, REQUEST, EXPAND
 # =====================================================================
 
 # 1. OTP SERVICE
@@ -534,81 +377,6 @@ def respond_request():
             "request_status": req_info.get("status")
         })
     return jsonify(result), 400
-
-# 6. DONOR ELIGIBILITY SELF-CHECK
-@app.route("/api/eligibility/questions")
-def get_eligibility_questions():
-    questions = db.query("""
-        SELECT question_id, question_text, disqualifying_answer, outcome, deferral_days
-          FROM Eligibility_Question
-         ORDER BY question_id;
-    """)
-    return jsonify(questions)
-
-@app.route("/api/eligibility/submit", methods=["POST"])
-def submit_eligibility():
-    data = request.json or {}
-    donor_id, err = parse_int_param(data.get("donor_id"), "donor_id", required=True)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-    answers = data.get("answers") or {}
-    if not answers:
-        return jsonify({"success": False, "error_message": "Answers to screening questions are required."}), 400
-
-    # Ensure all 9 screening questions from Eligibility_Question are answered
-    expected_questions = db.query("SELECT question_id FROM Eligibility_Question ORDER BY question_id;")
-    expected_ids = {int(q["question_id"]) for q in expected_questions}
-    
-    parsed_answers = {}
-    for q_id_raw, ans in answers.items():
-        try:
-            q_id = int(q_id_raw)
-        except (ValueError, TypeError):
-            return jsonify({"success": False, "error_message": f"Invalid question ID: '{q_id_raw}'"}), 400
-        parsed_answers[q_id] = "Yes" if str(ans).lower() in ("yes", "true", "1") else "No"
-
-    missing = expected_ids - set(parsed_answers.keys())
-    if missing:
-        missing_sorted = sorted(list(missing))
-        return jsonify({
-            "success": False,
-            "error_message": f"All {len(expected_ids)} screening questions must be answered. Missing questions: {missing_sorted}"
-        }), 400
-
-    conn = db.get_connection(autocommit=False)
-    try:
-        with conn.cursor() as cursor:
-            # 1. Create eligibility check header
-            cursor.execute("INSERT INTO Eligibility_Check (donor_id) VALUES (%s);", (donor_id,))
-            check_id = cursor.lastrowid
-            
-            # 2. Insert answers
-            for q_id in sorted(parsed_answers.keys()):
-                cursor.execute(
-                    "INSERT INTO Eligibility_Answer (check_id, question_id, answer) VALUES (%s, %s, %s);",
-                    (check_id, q_id, parsed_answers[q_id])
-                )
-                
-            # 3. Evaluate eligibility
-            cursor.execute("CALL sp_evaluate_eligibility(%s);", (check_id,))
-            res = cursor.fetchall()
-            eval_data = res[0] if res else {"result": "Unknown", "deferred_until": None}
-            
-            conn.commit()
-            return jsonify({
-                "success": True,
-                "check_id": check_id,
-                "donor_id": donor_id,
-                "result": str(eval_data.get("result")),
-                "deferred_until": str(eval_data.get("deferred_until")) if eval_data.get("deferred_until") else None,
-                "message": f"Eligibility evaluated: {eval_data.get('result')}"
-            })
-    except Exception as err:
-        conn.rollback()
-        err_msg = err.args[1] if len(err.args) > 1 else str(err)
-        return jsonify({"success": False, "error_message": err_msg}), 400
-    finally:
-        conn.close()
 
 # --- Interactive SQL & Presets ---
 
