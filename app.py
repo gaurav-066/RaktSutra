@@ -4,7 +4,7 @@ import secrets
 from datetime import date
 
 from flask import Flask, jsonify, redirect, render_template, request, session
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
 
 import pymysql
 import db
@@ -41,7 +41,7 @@ def parse_int_param(val, name, default=None, min_val=None, max_val=None, require
             return None, f"Parameter '{name}' is required."
         return default, None
     try:
-        value = int(float(val))
+        value = int(val)
         if min_val is not None and value < min_val:
             return None, f"Parameter '{name}' must be >= {min_val}."
         if max_val is not None and value > max_val:
@@ -122,16 +122,15 @@ def require_login():
 def login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-    if not email or not password:
-        return jsonify({"success": False, "error_message": "Email and password are required."}), 400
+    if not email:
+        return jsonify({"success": False, "error_message": "Email is required."}), 400
 
     users = db.query(
-        "SELECT user_id, email, password_hash FROM User_Account WHERE email = %s LIMIT 1;",
+        "SELECT user_id, email FROM User_Account WHERE email = %s LIMIT 1;",
         (email,),
     )
-    if not users or not check_password_hash(users[0]["password_hash"], password):
-        return jsonify({"success": False, "error_message": "Invalid email or password."}), 401
+    if not users:
+        return jsonify({"success": False, "error_message": "No account found for that email."}), 401
 
     session.clear()
     session["user_id"] = users[0]["user_id"]
@@ -298,6 +297,17 @@ def verify_otp():
 @app.route("/api/donor/register", methods=["POST"])
 def register_donor():
     data = request.get_json(silent=True) or {}
+    physical_check = data.get("physical_check")
+    if (
+        not isinstance(physical_check, list)
+        or len(physical_check) != 9
+        or any(type(answer) is not bool for answer in physical_check)
+    ):
+        return jsonify({
+            "success": False,
+            "error_message": "Complete the eligibility check before registering.",
+        }), 400
+
     name = (data.get("name") or "").strip()
     blood_group = clean_blood_group(data.get("blood_group"))
     email = (data.get("email") or "").strip() or None
@@ -435,7 +445,7 @@ def create_request():
         return jsonify({
             "success": True,
             "request_id": request_id,
-            "message": f"Blood Request #{request_id} created successfully! Status is Open.",
+            "message": "Blood request created successfully.",
         })
     except pymysql.MySQLError as err:
         conn.rollback()

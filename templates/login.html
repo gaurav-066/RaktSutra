@@ -42,20 +42,18 @@
 
       <ul class="nav nav-pills nav-fill bg-light p-1 mb-4" role="tablist">
         <li class="nav-item">
-          <button class="nav-link active w-100" id="password-tab" data-bs-toggle="pill" data-bs-target="#password-pane" type="button" role="tab">Email &amp; password</button>
+          <button class="nav-link active w-100" id="email-tab" data-bs-toggle="pill" data-bs-target="#email-pane" type="button" role="tab">Email</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link w-100" id="otp-tab" data-bs-toggle="pill" data-bs-target="#otp-pane" type="button" role="tab">Phone OTP</button>
+          <button class="nav-link w-100" id="otp-tab" data-bs-toggle="pill" data-bs-target="#otp-pane" type="button" role="tab">Phone no</button>
         </li>
       </ul>
 
       <div class="tab-content">
-        <div class="tab-pane fade show active" id="password-pane" role="tabpanel" aria-labelledby="password-tab">
+        <div class="tab-pane fade show active" id="email-pane" role="tabpanel" aria-labelledby="email-tab">
           <form id="login-form">
             <label class="form-label small fw-semibold" for="login-email">Email address</label>
             <input class="form-control mb-3" id="login-email" type="email" autocomplete="email" required>
-            <label class="form-label small fw-semibold" for="login-password">Password</label>
-            <input class="form-control mb-3" id="login-password" type="password" autocomplete="current-password" required>
             <button class="btn btn-crimson w-100 fw-semibold py-2" type="submit">Sign in</button>
           </form>
         </div>
@@ -110,8 +108,7 @@
       event.preventDefault();
       try {
         await submitAuth("/api/auth/login", {
-          email: document.getElementById("login-email").value.trim(),
-          password: document.getElementById("login-password").value
+          email: document.getElementById("login-email").value.trim()
         });
       } catch (error) {
         showMessage(error.message);

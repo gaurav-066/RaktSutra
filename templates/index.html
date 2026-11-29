@@ -107,7 +107,6 @@
       <a class="navbar-brand d-flex align-items-center" href="/">
         <i class="bi bi-droplet-fill text-danger fs-3 me-2"></i>
         <span>RAKT<span class="brand-accent">SUTRA</span></span>
-        <span class="badge bg-danger ms-2 px-2 py-1 fs-8">DBMS LIVE</span>
       </a>
       <div class="d-flex align-items-center">
         <button class="btn btn-outline-light btn-sm" id="btn-signout" type="button">
@@ -123,7 +122,7 @@
     <ul class="nav nav-pills mb-3 bg-white p-2 rounded shadow-sm border" id="pills-tab" role="tablist">
       <li class="nav-item">
         <button class="nav-link active" id="tab-request-flow-btn" data-bs-toggle="pill" data-bs-target="#tab-request-flow" type="button">
-          <i class="bi bi-broadcast me-1 text-danger"></i> Emergency Request Flow
+          <i class="bi bi-broadcast me-1 text-danger"></i> Request blood
         </button>
       </li>
       <li class="nav-item">
@@ -156,26 +155,27 @@
               </div>
               <div class="card-body pt-0">
                 <form id="form-create-request">
-                <!-- Requester and location -->
-                <div class="border rounded p-3 mb-3 bg-light">
-                  <div class="fw-bold small text-uppercase text-secondary mb-2">Requester Contact & Location</div>
-                  <div class="row g-2">
-                    <div class="col-md-4">
-                      <input type="text" class="form-control form-control-sm" id="req-phone" placeholder="Phone" required>
-                    </div>
-                    <div class="col-md-4">
-                      <input type="text" class="form-control form-control-sm" id="req-city" placeholder="City" required>
-                    </div>
-                    <div class="col-md-4">
-                      <input type="text" class="form-control form-control-sm" id="req-pincode" placeholder="Pincode">
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Sub-step 2: Request Details -->
+                <div id="requester-details">
                   <div class="mb-2">
                     <label class="form-label small fw-semibold">Requester Name</label>
                     <input type="text" class="form-control form-control-sm" id="req-name" placeholder="Enter requester name" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Phone</label>
+                    <input type="text" class="form-control form-control-sm" id="req-phone" placeholder="Enter phone number" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">City</label>
+                    <input type="text" class="form-control form-control-sm" id="req-city" placeholder="Enter city" required>
+                  </div>
+                  <button type="button" class="btn btn-danger btn-sm w-100 fw-semibold" id="btn-show-request-details">
+                    <i class="bi bi-file-earmark-plus me-1"></i> Create blood request
+                  </button>
+                </div>
+                <div id="request-details" hidden>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Pincode</label>
+                    <input type="text" class="form-control form-control-sm" id="req-pincode" placeholder="Enter pincode">
                   </div>
                   <div class="row g-2 mb-2">
                     <div class="col-6">
@@ -206,8 +206,10 @@
                     </select>
                   </div>
                   <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">
-                    <i class="bi bi-file-earmark-plus me-1"></i> Submit Blood Request
+                    <i class="bi bi-check2-circle me-1"></i> Submit blood request
                   </button>
+                  <button type="button" class="btn btn-link btn-sm w-100 mt-1" id="btn-edit-requester-details">Back to requester details</button>
+                </div>
                 </form>
                 <div id="req-create-feedback" class="mt-2 small"></div>
 
@@ -221,7 +223,7 @@
               <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
                 <div>
                   <h5 class="fw-bold text-dark mb-0">
-                    <i class="bi bi-bell-fill text-warning me-2"></i>Active Request Matching & Donor Dispatch
+                    Active donation requests
                   </h5>
                 </div>
                 <span id="active-req-badge" class="badge bg-secondary">No Request Selected</span>
@@ -242,13 +244,6 @@
                     <span class="fw-bold ms-1 text-danger" id="active-req-id">None</span>
                     <span class="ms-3 small fw-semibold text-muted">Status:</span>
                     <span class="badge bg-secondary ms-1" id="active-req-status-pill">--</span>
-                  </div>
-                  <div class="d-flex align-items-center ms-auto">
-                    <label class="small me-2">Minimum matches:</label>
-                    <input type="number" class="form-control form-control-sm w-auto me-2" id="expand-min-count" value="4" min="1" max="15">
-                    <button class="btn btn-sm btn-primary" id="btn-expand-search" disabled>
-                      <i class="bi bi-search me-1"></i> Find Available Donors
-                    </button>
                   </div>
                 </div>
 
@@ -356,7 +351,9 @@
                   </div>
 
                   <div class="mt-4">
-                    <button type="submit" class="btn btn-danger fw-semibold px-4">Register Donor</button>
+                    <button type="submit" id="btn-register-donor" class="btn btn-danger fw-semibold px-4" disabled>Register Donor</button>
+                    <button type="button" class="btn btn-link btn-sm ms-2" data-bs-toggle="modal" data-bs-target="#physical-check-modal">Complete required eligibility check</button>
+                    <div id="physical-check-required" class="small text-muted mt-2" role="status">Complete and submit the eligibility check before registering.</div>
                   </div>
                 </form>
 
@@ -419,11 +416,71 @@
 
   </div>
 
+  <div class="modal fade" id="physical-check-modal" tabindex="-1" aria-labelledby="physical-check-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="physical-check-form">
+          <div class="modal-header">
+            <h5 class="modal-title" id="physical-check-title">Donor eligibility self-check</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted">Answer each question. This preliminary self-check follows the supplied checklist and does not replace current guidance or assessment by blood bank staff.</p>
+            <div class="list-group">
+              <fieldset class="list-group-item" data-risk="defer" data-period="14 days" data-reason="Recent fever, cold, cough, or infection">
+                <legend class="fs-6">Do you currently have a fever, cold, cough, or infection?</legend>
+                <label class="me-3"><input type="radio" name="check-1" value="no" required> No</label><label><input type="radio" name="check-1" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="90 days" data-reason="Blood donation within the last 3 months">
+                <legend class="fs-6">Have you donated blood in the last 3 months?</legend>
+                <label class="me-3"><input type="radio" name="check-2" value="no" required> No</label><label><input type="radio" name="check-2" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Weight below 45 kg">
+                <legend class="fs-6">Do you weigh less than 45 kg?</legend>
+                <label class="me-3"><input type="radio" name="check-3" value="no" required> No</label><label><input type="radio" name="check-3" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Tattoo or piercing within the last 6 months">
+                <legend class="fs-6">Have you had a tattoo or piercing in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-4" value="no" required> No</label><label><input type="radio" name="check-4" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="14 days" data-reason="Currently taking antibiotics">
+                <legend class="fs-6">Are you currently taking antibiotics?</legend>
+                <label class="me-3"><input type="radio" name="check-5" value="no" required> No</label><label><input type="radio" name="check-5" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Major surgery within the last 6 months">
+                <legend class="fs-6">Have you had major surgery in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-6" value="no" required> No</label><label><input type="radio" name="check-6" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Pregnancy, delivery, or breastfeeding within the last 6 months">
+                <legend class="fs-6">Are you pregnant, or have you delivered or breastfed in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-7" value="no" required> No</label><label><input type="radio" name="check-7" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Positive test for HIV, hepatitis B, or hepatitis C">
+                <legend class="fs-6">Have you ever tested positive for HIV, hepatitis B, or hepatitis C?</legend>
+                <label class="me-3"><input type="radio" name="check-8" value="no" required> No</label><label><input type="radio" name="check-8" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Heart disease, epilepsy, or cancer">
+                <legend class="fs-6">Do you have heart disease, epilepsy, or cancer?</legend>
+                <label class="me-3"><input type="radio" name="check-9" value="no" required> No</label><label><input type="radio" name="check-9" value="yes"> Yes</label>
+              </fieldset>
+            </div>
+            <div id="physical-check-result" class="mt-3" role="status" aria-live="polite"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-danger">Check responses</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
   <script>
     let activeRequestId = null;
+    let physicalCheckAnswers = null;
 
     document.addEventListener("DOMContentLoaded", function () {
       loadPresets();
@@ -443,10 +500,17 @@
 
       // Core Flow 1: Request and donor allocation
       document.getElementById("form-create-request").addEventListener("submit", createRequestSubmit);
-      document.getElementById("btn-expand-search").addEventListener("click", expandSearchSubmit);
+      document.getElementById("btn-show-request-details").addEventListener("click", showRequestDetails);
+      document.getElementById("btn-edit-requester-details").addEventListener("click", editRequesterDetails);
 
       // Core Flow 2: Donor Registration
       document.getElementById("form-register-donor").addEventListener("submit", registerDonorSubmit);
+      document.getElementById("physical-check-form").addEventListener("submit", evaluatePhysicalCheck);
+      document.getElementById("physical-check-form").addEventListener("change", function () {
+        physicalCheckAnswers = null;
+        document.getElementById("btn-register-donor").disabled = true;
+        document.getElementById("physical-check-required").textContent = "Answers changed. Submit the eligibility check again before registering.";
+      });
 
       // SQL Runner
       document.getElementById("btn-run-sql").addEventListener("click", runSQL);
@@ -463,6 +527,23 @@
     // =========================================================
     // FLOW 1: REQUEST, ALLOCATE DONORS & RECORD RESPONSES
     // =========================================================
+    function showRequestDetails() {
+      const requesterDetails = document.getElementById("requester-details");
+      const requesterFields = requesterDetails.querySelectorAll("input[required]");
+      for (const field of requesterFields) {
+        if (!field.reportValidity()) return;
+      }
+      requesterDetails.hidden = true;
+      document.getElementById("request-details").hidden = false;
+      document.getElementById("req-blood-group").focus();
+    }
+
+    function editRequesterDetails() {
+      document.getElementById("request-details").hidden = true;
+      document.getElementById("requester-details").hidden = false;
+      document.getElementById("req-name").focus();
+    }
+
     function createRequestSubmit(e) {
       e.preventDefault();
       const feedback = document.getElementById("req-create-feedback");
@@ -493,9 +574,9 @@
           document.getElementById("active-req-badge").className = "badge bg-danger";
           document.getElementById("active-req-status-pill").textContent = "Open";
           document.getElementById("active-req-status-pill").className = "badge bg-warning text-dark ms-1";
-          document.getElementById("btn-expand-search").disabled = false;
           loadOpenRequests();
           refreshRequestStatus(res.request_id);
+          expandSearchSubmit();
         } else {
           feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-x-circle-fill me-1"></i> ${res.error_message}</div>`;
         }
@@ -504,14 +585,13 @@
 
     function expandSearchSubmit() {
       if (!activeRequestId) return;
-      const minCount = document.getElementById("expand-min-count").value;
       const summary = document.getElementById("expand-search-summary");
       summary.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Finding available donors in this city...';
 
       fetch("/api/request/expand-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: activeRequestId, min_contacts: minCount })
+        body: JSON.stringify({ request_id: activeRequestId })
       })
       .then(r => r.json())
       .then(res => {
@@ -587,7 +667,6 @@
       document.getElementById("active-req-id").textContent = `#${reqId}`;
       document.getElementById("active-req-badge").textContent = `Request #${reqId} Active`;
       document.getElementById("active-req-badge").className = "badge bg-danger";
-      document.getElementById("btn-expand-search").disabled = false;
       refreshRequestStatus(reqId);
     }
 
@@ -625,6 +704,7 @@
     // =========================================================
     function registerDonorSubmit(e) {
       e.preventDefault();
+      if (!physicalCheckAnswers) return;
       const feedback = document.getElementById("donor-reg-feedback");
       feedback.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Validating & Registering...';
 
@@ -636,7 +716,8 @@
         email: document.getElementById("reg-email").value.trim(),
         city: document.getElementById("reg-city").value.trim(),
         pincode: document.getElementById("reg-pincode").value.trim(),
-        last_donation_date: document.getElementById("reg-last-donation").value || null
+        last_donation_date: document.getElementById("reg-last-donation").value || null,
+        physical_check: physicalCheckAnswers
       };
 
       fetch("/api/donor/register", {
@@ -652,6 +733,32 @@
           feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-octagon-fill me-1"></i> ${res.error_message}</div>`;
         }
       });
+    }
+
+    function evaluatePhysicalCheck(e) {
+      e.preventDefault();
+      const answers = [...this.querySelectorAll("fieldset")].filter(question =>
+        question.querySelector('input[value="yes"]:checked')
+      );
+      physicalCheckAnswers = [...this.querySelectorAll("fieldset")].map(question =>
+        question.querySelector('input:checked').value === "yes"
+      );
+      document.getElementById("btn-register-donor").disabled = false;
+      document.getElementById("physical-check-required").textContent = "Eligibility check submitted. You may now register the donor; blood bank staff make the final decision.";
+      const ineligible = answers.filter(question => question.dataset.risk === "ineligible");
+      const deferred = answers.filter(question => question.dataset.risk === "defer");
+      const result = document.getElementById("physical-check-result");
+
+      if (ineligible.length) {
+        result.className = "alert alert-danger mt-3 mb-0";
+        result.textContent = `Your answers match ineligible conditions in this checklist: ${ineligible.map(q => q.dataset.reason).join("; ")}. Please consult blood bank staff.`;
+      } else if (deferred.length) {
+        result.className = "alert alert-warning mt-3 mb-0";
+        result.textContent = `You may need to wait before donating: ${deferred.map(q => `${q.dataset.reason} (${q.dataset.period})`).join("; ")}. Please consult blood bank staff.`;
+      } else {
+        result.className = "alert alert-success mt-3 mb-0";
+        result.textContent = "No deferral factors were reported. Blood bank staff will make the final eligibility decision.";
+      }
     }
 
     function loadPresets() {
