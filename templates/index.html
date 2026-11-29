@@ -107,11 +107,11 @@
       <a class="navbar-brand d-flex align-items-center" href="/">
         <i class="bi bi-droplet-fill text-danger fs-3 me-2"></i>
         <span>RAKT<span class="brand-accent">SUTRA</span></span>
-        <span class="badge bg-danger ms-2 px-2 py-1 fs-8">DBMS LIVE</span>
       </a>
-      <div class="d-flex align-items-center text-white-50 small">
-        <span class="me-3"><i class="bi bi-database me-1 text-success"></i> blood_network</span>
-        <span><i class="bi bi-cpu me-1 text-info"></i> MySQL 8.0</span>
+      <div class="d-flex align-items-center">
+        <button class="btn btn-outline-light btn-sm" id="btn-signout" type="button">
+          <i class="bi bi-box-arrow-right me-1"></i> Sign out
+        </button>
       </div>
     </div>
   </nav>
@@ -122,7 +122,7 @@
     <ul class="nav nav-pills mb-3 bg-white p-2 rounded shadow-sm border" id="pills-tab" role="tablist">
       <li class="nav-item">
         <button class="nav-link active" id="tab-request-flow-btn" data-bs-toggle="pill" data-bs-target="#tab-request-flow" type="button">
-          <i class="bi bi-broadcast me-1 text-danger"></i> Emergency Request Flow
+          <i class="bi bi-broadcast me-1 text-danger"></i> Request blood
         </button>
       </li>
       <li class="nav-item">
@@ -154,35 +154,28 @@
                 </h5>
               </div>
               <div class="card-body pt-0">
-                
-                <!-- Sub-step 1: Mobile & OTP -->
-                <div class="border rounded p-3 mb-3 bg-light">
-                  <div class="fw-bold small text-uppercase text-secondary mb-2">Step 1: Requester Mobile & OTP Verification</div>
-                  <div class="row g-2 mb-2">
-                    <div class="col-8">
-                      <input type="text" class="form-control form-control-sm" id="req-phone" value="9333333301" placeholder="10-digit Mobile">
-                    </div>
-                    <div class="col-4">
-                      <button class="btn btn-sm btn-outline-danger w-100" id="btn-send-req-otp">Send OTP</button>
-                    </div>
-                  </div>
-                  <div id="otp-demo-display" class="small mb-2 text-primary" style="display:none;"></div>
-                  <div class="row g-2">
-                    <div class="col-8">
-                      <input type="text" class="form-control form-control-sm" id="req-otp-code" placeholder="Enter 6-digit OTP">
-                    </div>
-                    <div class="col-4">
-                      <button class="btn btn-sm btn-success w-100" id="btn-verify-req-otp">Verify OTP</button>
-                    </div>
-                  </div>
-                  <div id="otp-verify-feedback" class="small mt-2"></div>
-                </div>
-
-                <!-- Sub-step 2: Request Details -->
                 <form id="form-create-request">
+                <div id="requester-details">
                   <div class="mb-2">
                     <label class="form-label small fw-semibold">Requester Name</label>
-                    <input type="text" class="form-control form-control-sm" id="req-name" value="Dr. Ramesh Gupta" required>
+                    <input type="text" class="form-control form-control-sm" id="req-name" placeholder="Enter requester name" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Phone</label>
+                    <input type="text" class="form-control form-control-sm" id="req-phone" placeholder="Enter phone number" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">City</label>
+                    <input type="text" class="form-control form-control-sm" id="req-city" placeholder="Enter city" required>
+                  </div>
+                  <button type="button" class="btn btn-danger btn-sm w-100 fw-semibold" id="btn-show-request-details">
+                    <i class="bi bi-file-earmark-plus me-1"></i> Create blood request
+                  </button>
+                </div>
+                <div id="request-details" hidden>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Pincode</label>
+                    <input type="text" class="form-control form-control-sm" id="req-pincode" placeholder="Enter pincode">
                   </div>
                   <div class="row g-2 mb-2">
                     <div class="col-6">
@@ -200,29 +193,23 @@
                     </div>
                     <div class="col-6">
                       <label class="form-label small fw-semibold">Units Needed</label>
-                      <input type="number" class="form-control form-control-sm" id="req-units" value="2" min="1" max="5" required>
+                      <input type="number" class="form-control form-control-sm" id="req-units" value="2" min="1" required>
                     </div>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label small fw-semibold">Hospital</label>
-                    <select class="form-select form-select-sm" id="req-hospital" required></select>
-                  </div>
-                  <div class="row g-2 mb-3">
-                    <div class="col-6">
-                      <label class="form-label small fw-semibold">Urgency</label>
-                      <select class="form-select form-select-sm" id="req-urgency">
-                        <option value="Urgent" selected>Urgent</option>
-                        <option value="Normal">Normal</option>
-                      </select>
-                    </div>
-                    <div class="col-6">
-                      <label class="form-label small fw-semibold">Valid (Hours)</label>
-                      <input type="number" class="form-control form-control-sm" id="req-valid-hours" value="24" min="1" max="72">
-                    </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Request valid for</label>
+                    <select class="form-select form-select-sm" id="req-urgency" required>
+                      <option value="12 hours">12 hours</option>
+                      <option value="24 hours" selected>24 hours</option>
+                      <option value="48 hours">48 hours</option>
+                      <option value="4 days">4 days</option>
+                    </select>
                   </div>
                   <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">
-                    <i class="bi bi-file-earmark-plus me-1"></i> Submit Blood Request
+                    <i class="bi bi-check2-circle me-1"></i> Submit blood request
                   </button>
+                  <button type="button" class="btn btn-link btn-sm w-100 mt-1" id="btn-edit-requester-details">Back to requester details</button>
+                </div>
                 </form>
                 <div id="req-create-feedback" class="mt-2 small"></div>
 
@@ -236,7 +223,7 @@
               <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
                 <div>
                   <h5 class="fw-bold text-dark mb-0">
-                    <i class="bi bi-bell-fill text-warning me-2"></i>Active Request Matching & Donor Dispatch
+                    Active donation requests
                   </h5>
                 </div>
                 <span id="active-req-badge" class="badge bg-secondary">No Request Selected</span>
@@ -246,7 +233,7 @@
                   <div class="d-flex align-items-center flex-wrap gap-2">
                     <span class="small fw-semibold text-muted">Select Existing Request:</span>
                     <select class="form-select form-select-sm w-auto" id="existing-request-select">
-                      <option value="">-- Choose Open Request --</option>
+                      <option value="">Choose Existing Request</option>
                     </select>
                     <button class="btn btn-sm btn-outline-secondary" id="btn-refresh-open-requests" title="Refresh Requests List">
                       <i class="bi bi-arrow-clockwise"></i>
@@ -258,13 +245,6 @@
                     <span class="ms-3 small fw-semibold text-muted">Status:</span>
                     <span class="badge bg-secondary ms-1" id="active-req-status-pill">--</span>
                   </div>
-                  <div class="d-flex align-items-center ms-auto">
-                    <label class="small me-2">Min Donors:</label>
-                    <input type="number" class="form-control form-control-sm w-auto me-2" id="expand-min-count" value="4" min="1" max="15">
-                    <button class="btn btn-sm btn-primary" id="btn-expand-search" disabled>
-                      <i class="bi bi-search me-1"></i> Notify Donors (Expand Radius)
-                    </button>
-                  </div>
                 </div>
 
                 <div id="expand-search-summary" class="small mb-3"></div>
@@ -274,11 +254,11 @@
                   <table class="table table-sm table-hover align-middle mb-0 font-monospace small" id="table-request-contacts">
                     <thead class="table-light">
                       <tr>
-                        <th>Contact #</th>
+                        <th>Allocation #</th>
                         <th>Donor</th>
                         <th>Group</th>
-                        <th>Radius</th>
-                        <th>Status</th>
+                        <th>Notification</th>
+                        <th>Response / Units</th>
                         <th>Simulate Donor Response</th>
                       </tr>
                     </thead>
@@ -289,7 +269,7 @@
                 </div>
 
                 <h6 class="fw-bold small text-uppercase text-danger mb-2">
-                  <i class="bi bi-shield-check me-1"></i> Privacy Protected Contacts (<span class="text-muted">Phones revealed ONLY upon acceptance</span>)
+                  <i class="bi bi-shield-check me-1"></i> Accepted Donors
                 </h6>
                 <div class="table-responsive">
                   <table class="table table-sm table-bordered align-middle mb-0 small" id="table-accepted-revealed">
@@ -297,12 +277,12 @@
                       <tr>
                         <th>Donor ID</th>
                         <th>Donor Full Name</th>
-                        <th>Verified Mobile Phone</th>
-                        <th>Responded At</th>
+                        <th>Phone</th>
+                        <th>Units Offered</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr><td colspan="4" class="text-center py-3 text-muted">No donors have accepted yet. Once units are matched, contact phones appear here.</td></tr>
+                      <tr><td colspan="4" class="text-center py-3 text-muted">No donors have accepted yet.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -314,7 +294,7 @@
       </div>
 
       <!-- ======================================================= -->
-      <!-- TAB 2: DONOR REGISTRATION & AGE VALIDATION TRIGGER      -->
+      <!-- TAB 2: DONOR REGISTRATION                               -->
       <!-- ======================================================= -->
       <div class="tab-pane fade" id="tab-donor-reg" role="tabpanel">
         <div class="row justify-content-center">
@@ -322,7 +302,7 @@
             <div class="card shadow-sm border-0">
               <div class="card-body p-4">
                 <h5 class="card-title fw-bold text-danger mb-4">
-                  <i class="bi bi-person-plus-fill me-2"></i>Donor Registration & Integrity Checks
+                  <i class="bi bi-person-plus-fill me-2"></i>Donor Registration
                 </h5>
 
                 <form id="form-register-donor">
@@ -333,16 +313,7 @@
                     </div>
                     <div class="col-md-6">
                       <label class="form-label small fw-semibold">Date of Birth</label>
-                      <input type="date" class="form-control form-control-sm" id="reg-dob" value="2000-05-15" required>
-                      <div class="form-text small">Try setting DOB to <code>2015-01-01</code> to test the age trigger rejection!</div>
-                    </div>
-                    <div class="col-md-4">
-                      <label class="form-label small fw-semibold">Gender</label>
-                      <select class="form-select form-select-sm" id="reg-gender" required>
-                        <option value="Male">Male (90 day cooldown)</option>
-                        <option value="Female">Female (120 day cooldown)</option>
-                        <option value="Other">Other (120 day cooldown)</option>
-                      </select>
+                      <input type="date" class="form-control form-control-sm" id="reg-dob" required>
                     </div>
                     <div class="col-md-4">
                       <label class="form-label small fw-semibold">Blood Group</label>
@@ -357,45 +328,36 @@
                         <option value="AB-">AB-</option>
                       </select>
                     </div>
-                    <div class="col-md-4">
-                      <label class="form-label small fw-semibold">District</label>
-                      <select class="form-select form-select-sm" id="reg-district" required></select>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Email</label>
+                      <input type="email" class="form-control form-control-sm" id="reg-email">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label small fw-semibold">Mobile Phone (10-digit Indian)</label>
-                      <input type="text" class="form-control form-control-sm" id="reg-phone" placeholder="e.g. 9829012345" required>
+                      <label class="form-label small fw-semibold">Mobile Phone</label>
+                      <input type="text" class="form-control form-control-sm" id="reg-phone" placeholder="Phone" required>
                     </div>
-                    <div class="col-md-3">
-                      <label class="form-label small fw-semibold">Latitude</label>
-                      <input type="text" class="form-control form-control-sm" id="reg-lat" value="26.9124">
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">City</label>
+                      <input type="text" class="form-control form-control-sm" id="reg-city" required>
                     </div>
-                    <div class="col-md-3">
-                      <label class="form-label small fw-semibold">Longitude</label>
-                      <input type="text" class="form-control form-control-sm" id="reg-lng" value="75.7873">
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Pincode</label>
+                      <input type="text" class="form-control form-control-sm" id="reg-pincode">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Last Donation Date</label>
+                      <input type="date" class="form-control form-control-sm" id="reg-last-donation">
                     </div>
                   </div>
 
                   <div class="mt-4">
-                    <button type="submit" class="btn btn-danger fw-semibold px-4">Register Donor</button>
+                    <button type="submit" id="btn-register-donor" class="btn btn-danger fw-semibold px-4" disabled>Register Donor</button>
+                    <button type="button" class="btn btn-link btn-sm ms-2" data-bs-toggle="modal" data-bs-target="#physical-check-modal">Complete required eligibility check</button>
+                    <div id="physical-check-required" class="small text-muted mt-2" role="status">Complete and submit the eligibility check before registering.</div>
                   </div>
                 </form>
 
                 <div id="donor-reg-feedback" class="mt-3"></div>
-
-                <!-- OTP Verification Modal / Box -->
-                <div id="donor-reg-otp-box" class="border rounded p-3 mt-3 bg-light" style="display:none;">
-                  <h6 class="fw-bold text-success"><i class="bi bi-shield-check me-1"></i> Verify Registered Mobile Number</h6>
-                  <p class="small text-muted mb-2">A simulated SMS OTP was dispatched by <code>sp_send_otp</code>.</p>
-                  <div class="row g-2 align-items-center">
-                    <div class="col-auto">
-                      <input type="text" class="form-control form-control-sm font-monospace" id="reg-verify-otp-input" placeholder="6-digit OTP">
-                    </div>
-                    <div class="col-auto">
-                      <button class="btn btn-sm btn-success fw-semibold" id="btn-verify-donor-otp">Complete Phone Verification</button>
-                    </div>
-                  </div>
-                  <div id="donor-otp-verify-feedback" class="small mt-2"></div>
-                </div>
 
               </div>
             </div>
@@ -421,11 +383,11 @@
               </div>
             </div>
             
-            <textarea class="form-control sql-editor mb-3" id="sql-input" placeholder="Type your SQL command here (SELECT, CALL, INSERT, UPDATE, EXPLAIN)...">SELECT * FROM v_open_requests;</textarea>
+            <textarea class="form-control sql-editor mb-3" id="sql-input" placeholder="Type your SQL command here (SELECT, INSERT, UPDATE, EXPLAIN)...">SELECT * FROM Blood_Request;</textarea>
             
             <div class="d-flex justify-content-between align-items-center">
               <div class="text-muted small">
-                <i class="bi bi-info-circle me-1"></i> Executes directly against <code>blood_network</code>. Supports multi-statements, stored procedures, and triggers.
+                <i class="bi bi-info-circle me-1"></i> Executes directly against <code>BloodBank</code>.
               </div>
               <div>
                 <button class="btn btn-outline-secondary btn-sm me-2" id="btn-clear-sql">Clear</button>
@@ -454,16 +416,79 @@
 
   </div>
 
+  <div class="modal fade" id="physical-check-modal" tabindex="-1" aria-labelledby="physical-check-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="physical-check-form">
+          <div class="modal-header">
+            <h5 class="modal-title" id="physical-check-title">Donor eligibility self-check</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted">Answer each question. This preliminary self-check follows the supplied checklist and does not replace current guidance or assessment by blood bank staff.</p>
+            <div class="list-group">
+              <fieldset class="list-group-item" data-risk="defer" data-period="14 days" data-reason="Recent fever, cold, cough, or infection">
+                <legend class="fs-6">Do you currently have a fever, cold, cough, or infection?</legend>
+                <label class="me-3"><input type="radio" name="check-1" value="no" required> No</label><label><input type="radio" name="check-1" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="90 days" data-reason="Blood donation within the last 3 months">
+                <legend class="fs-6">Have you donated blood in the last 3 months?</legend>
+                <label class="me-3"><input type="radio" name="check-2" value="no" required> No</label><label><input type="radio" name="check-2" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Weight below 45 kg">
+                <legend class="fs-6">Do you weigh less than 45 kg?</legend>
+                <label class="me-3"><input type="radio" name="check-3" value="no" required> No</label><label><input type="radio" name="check-3" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Tattoo or piercing within the last 6 months">
+                <legend class="fs-6">Have you had a tattoo or piercing in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-4" value="no" required> No</label><label><input type="radio" name="check-4" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="14 days" data-reason="Currently taking antibiotics">
+                <legend class="fs-6">Are you currently taking antibiotics?</legend>
+                <label class="me-3"><input type="radio" name="check-5" value="no" required> No</label><label><input type="radio" name="check-5" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Major surgery within the last 6 months">
+                <legend class="fs-6">Have you had major surgery in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-6" value="no" required> No</label><label><input type="radio" name="check-6" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="defer" data-period="180 days" data-reason="Pregnancy, delivery, or breastfeeding within the last 6 months">
+                <legend class="fs-6">Are you pregnant, or have you delivered or breastfed in the last 6 months?</legend>
+                <label class="me-3"><input type="radio" name="check-7" value="no" required> No</label><label><input type="radio" name="check-7" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Positive test for HIV, hepatitis B, or hepatitis C">
+                <legend class="fs-6">Have you ever tested positive for HIV, hepatitis B, or hepatitis C?</legend>
+                <label class="me-3"><input type="radio" name="check-8" value="no" required> No</label><label><input type="radio" name="check-8" value="yes"> Yes</label>
+              </fieldset>
+              <fieldset class="list-group-item" data-risk="ineligible" data-reason="Heart disease, epilepsy, or cancer">
+                <legend class="fs-6">Do you have heart disease, epilepsy, or cancer?</legend>
+                <label class="me-3"><input type="radio" name="check-9" value="no" required> No</label><label><input type="radio" name="check-9" value="yes"> Yes</label>
+              </fieldset>
+            </div>
+            <div id="physical-check-result" class="mt-3" role="status" aria-live="polite"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-danger">Check responses</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
   <script>
     let activeRequestId = null;
+    let physicalCheckAnswers = null;
 
     document.addEventListener("DOMContentLoaded", function () {
-      loadLocations();
       loadPresets();
       loadOpenRequests();
+      document.getElementById("btn-signout").addEventListener("click", function () {
+        fetch("/api/auth/logout", { method: "POST" })
+          .then(() => window.location.assign("/"));
+      });
 
       // Existing Requests dropdown
       document.getElementById("existing-request-select").addEventListener("change", function () {
@@ -473,15 +498,19 @@
       });
       document.getElementById("btn-refresh-open-requests").addEventListener("click", loadOpenRequests);
 
-      // Core Flow 1: Request & OTP
-      document.getElementById("btn-send-req-otp").addEventListener("click", sendRequesterOTP);
-      document.getElementById("btn-verify-req-otp").addEventListener("click", verifyRequesterOTP);
+      // Core Flow 1: Request and donor allocation
       document.getElementById("form-create-request").addEventListener("submit", createRequestSubmit);
-      document.getElementById("btn-expand-search").addEventListener("click", expandSearchSubmit);
+      document.getElementById("btn-show-request-details").addEventListener("click", showRequestDetails);
+      document.getElementById("btn-edit-requester-details").addEventListener("click", editRequesterDetails);
 
       // Core Flow 2: Donor Registration
       document.getElementById("form-register-donor").addEventListener("submit", registerDonorSubmit);
-      document.getElementById("btn-verify-donor-otp").addEventListener("click", verifyDonorOTP);
+      document.getElementById("physical-check-form").addEventListener("submit", evaluatePhysicalCheck);
+      document.getElementById("physical-check-form").addEventListener("change", function () {
+        physicalCheckAnswers = null;
+        document.getElementById("btn-register-donor").disabled = true;
+        document.getElementById("physical-check-required").textContent = "Answers changed. Submit the eligibility check again before registering.";
+      });
 
       // SQL Runner
       document.getElementById("btn-run-sql").addEventListener("click", runSQL);
@@ -495,64 +524,24 @@
       });
     });
 
-    // Locations (Districts & Hospitals)
-    function loadLocations() {
-      fetch("/api/locations")
-        .then(r => r.json())
-        .then(data => {
-          // Populate Hospitals dropdown
-          const hospSelect = document.getElementById("req-hospital");
-          hospSelect.innerHTML = data.hospitals.map(h => `<option value="${h.org_id}">#${h.org_id} - ${h.name}</option>`).join("");
-
-          // Populate Districts dropdown for donor registration
-          const distSelect = document.getElementById("reg-district");
-          distSelect.innerHTML = data.districts.map(d => `<option value="${d.district_id}">${d.name}</option>`).join("");
-        });
+    // =========================================================
+    // FLOW 1: REQUEST, ALLOCATE DONORS & RECORD RESPONSES
+    // =========================================================
+    function showRequestDetails() {
+      const requesterDetails = document.getElementById("requester-details");
+      const requesterFields = requesterDetails.querySelectorAll("input[required]");
+      for (const field of requesterFields) {
+        if (!field.reportValidity()) return;
+      }
+      requesterDetails.hidden = true;
+      document.getElementById("request-details").hidden = false;
+      document.getElementById("req-blood-group").focus();
     }
 
-    // =========================================================
-    // FLOW 1: REQUEST & OTP & EXPAND SEARCH & RESPOND
-    // =========================================================
-    function sendRequesterOTP() {
-      const phone = document.getElementById("req-phone").value.trim();
-      const display = document.getElementById("otp-demo-display");
-      display.style.display = "block";
-      display.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending OTP...';
-
-      fetch("/api/otp/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: phone, purpose: "Blood Request" })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.success) {
-          display.innerHTML = `<span class="badge bg-success-subtle text-success me-1">SMS Sent</span> Demo OTP Code: <strong class="fs-6">${res.demo_otp}</strong>`;
-          document.getElementById("req-otp-code").value = res.demo_otp;
-        } else {
-          display.innerHTML = `<span class="text-danger">${res.error_message}</span>`;
-        }
-      });
-    }
-
-    function verifyRequesterOTP() {
-      const phone = document.getElementById("req-phone").value.trim();
-      const code = document.getElementById("req-otp-code").value.trim();
-      const feedback = document.getElementById("otp-verify-feedback");
-
-      fetch("/api/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: phone, purpose: "Blood Request", otp_code: code })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.success) {
-          feedback.innerHTML = '<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Phone verified for Blood Request!</span>';
-        } else {
-          feedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i> ${res.error_message}</span>`;
-        }
-      });
+    function editRequesterDetails() {
+      document.getElementById("request-details").hidden = true;
+      document.getElementById("requester-details").hidden = false;
+      document.getElementById("req-name").focus();
     }
 
     function createRequestSubmit(e) {
@@ -563,11 +552,11 @@
       const payload = {
         requester_name: document.getElementById("req-name").value.trim(),
         requester_phone: document.getElementById("req-phone").value.trim(),
-        patient_blood_grp: document.getElementById("req-blood-group").value,
-        units_needed: document.getElementById("req-units").value,
-        hospital_org_id: document.getElementById("req-hospital").value,
-        urgency: document.getElementById("req-urgency").value,
-        valid_hours: document.getElementById("req-valid-hours").value
+        city: document.getElementById("req-city").value.trim(),
+        pincode: document.getElementById("req-pincode").value.trim(),
+        blood_group: document.getElementById("req-blood-group").value,
+        units_required: document.getElementById("req-units").value,
+        urgency: document.getElementById("req-urgency").value
       };
 
       fetch("/api/request/create", {
@@ -585,9 +574,9 @@
           document.getElementById("active-req-badge").className = "badge bg-danger";
           document.getElementById("active-req-status-pill").textContent = "Open";
           document.getElementById("active-req-status-pill").className = "badge bg-warning text-dark ms-1";
-          document.getElementById("btn-expand-search").disabled = false;
           loadOpenRequests();
           refreshRequestStatus(res.request_id);
+          expandSearchSubmit();
         } else {
           feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-x-circle-fill me-1"></i> ${res.error_message}</div>`;
         }
@@ -596,19 +585,18 @@
 
     function expandSearchSubmit() {
       if (!activeRequestId) return;
-      const minCount = document.getElementById("expand-min-count").value;
       const summary = document.getElementById("expand-search-summary");
-      summary.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Calling sp_expand_search...';
+      summary.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Finding available donors in this city...';
 
       fetch("/api/request/expand-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: activeRequestId, min_contacts: minCount })
+        body: JSON.stringify({ request_id: activeRequestId })
       })
       .then(r => r.json())
       .then(res => {
         if (res.success) {
-          summary.innerHTML = `<div class="alert alert-info py-2 small mb-0"><i class="bi bi-broadcast me-1"></i> <strong>sp_expand_search executed:</strong> Contacted <strong>${res.donors_contacted}</strong> donors within <strong>${res.radius_reached_km} km</strong>.</div>`;
+          summary.innerHTML = `<div class="alert alert-info py-2 small mb-0"><i class="bi bi-broadcast me-1"></i> Created <strong>${res.donors_contacted}</strong> donor allocation(s) in <strong>${res.city || "the requested city"}</strong>.</div>`;
           renderContactsTable(res.contacts);
         } else {
           summary.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${res.error_message}</div>`;
@@ -619,22 +607,22 @@
     function renderContactsTable(contacts) {
       const tbody = document.querySelector("#table-request-contacts tbody");
       if (!contacts || contacts.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-warning">No donors matched within search radius.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-warning">No available donors matched this request.</td></tr>';
         return;
       }
 
       tbody.innerHTML = contacts.map(c => `
         <tr>
-          <td><code>#${c.contact_id}</code></td>
-          <td class="fw-semibold">${c.donor_first_name}</td>
+          <td><code>#${c.allocation_id}</code></td>
+          <td class="fw-semibold">${c.donor_name}</td>
           <td><span class="badge bg-danger-subtle text-danger">${c.blood_group}</span></td>
-          <td>${c.radius_km} km</td>
-          <td><span class="badge ${c.status === 'Accepted' ? 'bg-success' : c.status === 'Declined' ? 'bg-danger' : 'bg-warning text-dark'}">${c.status}</span></td>
+          <td>${c.notification_status || "Pending"}</td>
+          <td><span class="badge ${c.response_status === 'Accepted' ? 'bg-success' : c.response_status === 'Declined' ? 'bg-danger' : 'bg-warning text-dark'}">${c.response_status || "Pending"}</span> / ${c.units_offered || 0}</td>
           <td>
-            ${c.status === 'Sent' ? `
-              <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" onclick="respondToContact(${c.contact_id}, 'Accepted')">Accept</button>
-              <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="respondToContact(${c.contact_id}, 'Declined')">Decline</button>
-            ` : `<span class="text-muted small">${c.status}</span>`}
+            ${!c.response_status || c.response_status === 'Pending' ? `
+              <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" onclick="respondToContact(${c.allocation_id}, 'Accepted')">Accept</button>
+              <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="respondToContact(${c.allocation_id}, 'Declined')">Decline</button>
+            ` : `<span class="text-muted small">${c.response_status}</span>`}
           </td>
         </tr>
       `).join("");
@@ -644,7 +632,7 @@
       fetch("/api/request/respond", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact_id: contactId, response: response })
+        body: JSON.stringify({ allocation_id: contactId, response: response })
       })
       .then(r => r.json())
       .then(res => {
@@ -665,8 +653,8 @@
             select.innerHTML = '<option value="">-- No Requests Found --</option>';
             return;
           }
-          select.innerHTML = '<option value="">-- Choose Existing Request --</option>' +
-            requests.map(r => `<option value="${r.request_id}">#${r.request_id} - ${r.patient_blood_grp} (${r.units_needed} units) [${r.status}] - ${r.hospital_name}</option>`).join("");
+          select.innerHTML = '<option value="">Choose Existing Request</option>' +
+            requests.map(r => `<option value="${r.request_id}">#${r.request_id} - ${r.blood_group} (${r.units_required} units) [${r.request_status}] - ${r.city}</option>`).join("");
           if (activeRequestId) {
             select.value = activeRequestId;
           }
@@ -679,7 +667,6 @@
       document.getElementById("active-req-id").textContent = `#${reqId}`;
       document.getElementById("active-req-badge").textContent = `Request #${reqId} Active`;
       document.getElementById("active-req-badge").className = "badge bg-danger";
-      document.getElementById("btn-expand-search").disabled = false;
       refreshRequestStatus(reqId);
     }
 
@@ -688,10 +675,10 @@
         .then(r => r.json())
         .then(res => {
           if (!res.success) return;
-          const status = res.request.status;
+          const status = res.request.request_status;
           const pill = document.getElementById("active-req-status-pill");
           pill.textContent = status;
-          pill.className = `badge ${status === 'Matched' ? 'bg-success' : status === 'Open' ? 'bg-warning text-dark' : 'bg-secondary'} ms-1`;
+          pill.className = `badge ${status === 'Matched' || status.includes('Fulfilled') ? 'bg-success' : status === 'Open' ? 'bg-warning text-dark' : 'bg-secondary'} ms-1`;
 
           renderContactsTable(res.contacts);
 
@@ -705,7 +692,7 @@
                 <td><code>#${d.donor_id}</code></td>
                 <td class="fw-bold">${d.donor_name}</td>
                 <td><code class="fs-6 text-dark">${d.donor_phone}</code></td>
-                <td><small class="text-muted">${d.responded_at}</small></td>
+                <td><small class="text-muted">${d.units_offered || 0}</small></td>
               </tr>
             `).join("");
           }
@@ -713,24 +700,24 @@
     }
 
     // =========================================================
-    // FLOW 2: DONOR REGISTRATION WITH AGE TRIGGER & OTP
+    // FLOW 2: DONOR REGISTRATION
     // =========================================================
-    let pendingDonorPhone = null;
-
     function registerDonorSubmit(e) {
       e.preventDefault();
+      if (!physicalCheckAnswers) return;
       const feedback = document.getElementById("donor-reg-feedback");
       feedback.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Validating & Registering...';
 
       const payload = {
         name: document.getElementById("reg-name").value.trim(),
-        dob: document.getElementById("reg-dob").value,
-        gender: document.getElementById("reg-gender").value,
+        date_of_birth: document.getElementById("reg-dob").value || null,
         blood_group: document.getElementById("reg-blood-group").value,
         phone: document.getElementById("reg-phone").value.trim(),
-        district_id: document.getElementById("reg-district").value,
-        latitude: document.getElementById("reg-lat").value,
-        longitude: document.getElementById("reg-lng").value
+        email: document.getElementById("reg-email").value.trim(),
+        city: document.getElementById("reg-city").value.trim(),
+        pincode: document.getElementById("reg-pincode").value.trim(),
+        last_donation_date: document.getElementById("reg-last-donation").value || null,
+        physical_check: physicalCheckAnswers
       };
 
       fetch("/api/donor/register", {
@@ -742,33 +729,36 @@
       .then(res => {
         if (res.success) {
           feedback.innerHTML = `<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle-fill me-1"></i> ${res.message} (Donor ID: #${res.donor_id})</div>`;
-          pendingDonorPhone = payload.phone;
-          document.getElementById("donor-reg-otp-box").style.display = "block";
-          document.getElementById("reg-verify-otp-input").value = res.demo_otp || "";
         } else {
-          feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-octagon-fill me-1"></i> <strong>Trigger / Constraint Rejection:</strong> ${res.error_message}</div>`;
+          feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-octagon-fill me-1"></i> ${res.error_message}</div>`;
         }
       });
     }
 
-    function verifyDonorOTP() {
-      if (!pendingDonorPhone) return;
-      const code = document.getElementById("reg-verify-otp-input").value.trim();
-      const feedback = document.getElementById("donor-otp-verify-feedback");
+    function evaluatePhysicalCheck(e) {
+      e.preventDefault();
+      const answers = [...this.querySelectorAll("fieldset")].filter(question =>
+        question.querySelector('input[value="yes"]:checked')
+      );
+      physicalCheckAnswers = [...this.querySelectorAll("fieldset")].map(question =>
+        question.querySelector('input:checked').value === "yes"
+      );
+      document.getElementById("btn-register-donor").disabled = false;
+      document.getElementById("physical-check-required").textContent = "Eligibility check submitted. You may now register the donor; blood bank staff make the final decision.";
+      const ineligible = answers.filter(question => question.dataset.risk === "ineligible");
+      const deferred = answers.filter(question => question.dataset.risk === "defer");
+      const result = document.getElementById("physical-check-result");
 
-      fetch("/api/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: pendingDonorPhone, purpose: "Donor Registration", otp_code: code })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.success) {
-          feedback.innerHTML = '<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Mobile number verified! Donor is now fully active.</span>';
-        } else {
-          feedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i> ${res.error_message}</span>`;
-        }
-      });
+      if (ineligible.length) {
+        result.className = "alert alert-danger mt-3 mb-0";
+        result.textContent = `Your answers match ineligible conditions in this checklist: ${ineligible.map(q => q.dataset.reason).join("; ")}. Please consult blood bank staff.`;
+      } else if (deferred.length) {
+        result.className = "alert alert-warning mt-3 mb-0";
+        result.textContent = `You may need to wait before donating: ${deferred.map(q => `${q.dataset.reason} (${q.dataset.period})`).join("; ")}. Please consult blood bank staff.`;
+      } else {
+        result.className = "alert alert-success mt-3 mb-0";
+        result.textContent = "No deferral factors were reported. Blood bank staff will make the final eligibility decision.";
+      }
     }
 
     function loadPresets() {

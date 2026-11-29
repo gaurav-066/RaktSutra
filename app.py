@@ -1,25 +1,39 @@
+import os
 import re
-from flask import Flask, render_template, request, jsonify
+import secrets
+from datetime import date
+
+from flask import Flask, jsonify, redirect, render_template, request, session
+from werkzeug.security import generate_password_hash
+
+import pymysql
 import db
 
+
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
 
-# --- Helper Validation Functions ---
+BLOCKED_SQL_KEYWORDS = re.compile(
+    r"\b(DROP\s+DATABASE|DROP\s+TABLE|TRUNCATE|ALTER\s+TABLE)\b",
+    re.IGNORECASE,
+)
 
-def parse_float_param(val, name, default=None, min_val=None, max_val=None, required=False):
-    if val is None or val == "":
-        if required:
-            return None, f"Parameter '{name}' is required."
-        return default, None
-    try:
-        f = float(val)
-        if min_val is not None and f < min_val:
-            return None, f"Parameter '{name}' must be >= {min_val}."
-        if max_val is not None and f > max_val:
-            return None, f"Parameter '{name}' must be <= {max_val}."
-        return f, None
-    except (ValueError, TypeError):
-        return None, f"Parameter '{name}' must be a valid number."
+COMPATIBLE_DONOR_GROUPS = {
+    "A+": ("A+", "A-", "O+", "O-"),
+    "A-": ("A-", "O-"),
+    "B+": ("B+", "B-", "O+", "O-"),
+    "B-": ("B-", "O-"),
+    "AB+": ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"),
+    "AB-": ("A-", "B-", "AB-", "O-"),
+    "O+": ("O+", "O-"),
+    "O-": ("O-",),
+}
+DEMO_LOGIN_OTP = "151972"
+
 
 def parse_int_param(val, name, default=None, min_val=None, max_val=None, required=False):
     if val is None or val == "":
@@ -27,379 +41,677 @@ def parse_int_param(val, name, default=None, min_val=None, max_val=None, require
             return None, f"Parameter '{name}' is required."
         return default, None
     try:
-        i = int(float(val))
-        if min_val is not None and i < min_val:
+        value = int(val)
+        if min_val is not None and value < min_val:
             return None, f"Parameter '{name}' must be >= {min_val}."
-        if max_val is not None and i > max_val:
+        if max_val is not None and value > max_val:
             return None, f"Parameter '{name}' must be <= {max_val}."
-        return i, None
+        return value, None
     except (ValueError, TypeError):
         return None, f"Parameter '{name}' must be a valid integer."
+
 
 def clean_blood_group(val):
     if not val or not str(val).strip():
         return None
-    # URL '+' gets decoded as space by HTTP parsers, restore '+'
     cleaned = str(val).replace(" ", "+").strip().upper()
-    valid_groups = {'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'}
+    valid_groups = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
     return cleaned if cleaned in valid_groups else None
 
-PHONE_REGEX = re.compile(r'^[6-9][0-9]{9}$')
 
-# Restricted keywords for SQL console safety (prevent unintended drops/alters)
-BLOCKED_SQL_KEYWORDS = re.compile(r'\b(DROP\s+DATABASE|DROP\s+TABLE|TRUNCATE|ALTER\s+TABLE)\b', re.IGNORECASE)
+def parse_date_param(val, name, required=False):
+    if val is None or val == "":
+        if required:
+            return None, f"Parameter '{name}' is required."
+        return None, None
+    try:
+        return date.fromisoformat(str(val).strip()), None
+    except (TypeError, ValueError):
+        return None, f"Parameter '{name}' must be a valid date in YYYY-MM-DD format."
 
-# --- Preset Demo Queries ---
 
-PRESET_QUERIES = [
-    {
-        "category": "Lookup",
-        "title": "A1: Who can donate red cells to an A+ patient?",
-        "sql": "SELECT c.donor_group AS can_donate_to_AplusPatient FROM Compatibility c WHERE c.recipient_group = 'A+' ORDER BY c.donor_group;"
-    },
-    {
-        "category": "Analytics",
-        "title": "B1: Open Emergency Requests (View)",
-        "sql": "SELECT * FROM v_open_requests;"
-    },
-    {
-        "category": "Analytics",
-        "title": "B2: Request Funnel (Asked / Accepted / Declined)",
-        "sql": """SELECT r.request_id, r.patient_blood_grp, r.units_needed, r.status AS request_status,
-       COUNT(rc.contact_id) AS asked,
-       SUM(rc.status = 'Accepted') AS accepted,
-       SUM(rc.status = 'Declined') AS declined,
-       SUM(rc.status IN ('Sent','No Response')) AS no_answer
-  FROM Blood_Request r LEFT JOIN Request_Contact rc ON rc.request_id = r.request_id
- GROUP BY r.request_id, r.patient_blood_grp, r.units_needed, r.status
- ORDER BY r.request_id;"""
-    },
-    {
-        "category": "Privacy",
-        "title": "B3: Privacy Check (Accepted Contacts Only)",
-        "sql": "SELECT * FROM v_accepted_contacts;"
-    },
-    {
-        "category": "Analytics",
-        "title": "B4: Unreachable Donors (Unverified Phone)",
-        "sql": "SELECT donor_id, name, blood_group, phone_verified FROM Donor WHERE phone_verified = FALSE;"
-    },
-    {
-        "category": "Audit",
-        "title": "B5: Audit Trail (Trigger Logs)",
-        "sql": "SELECT * FROM Audit_Log ORDER BY audit_id;"
-    },
-    {
-        "category": "Integrity Trigger Tests",
-        "title": "C1: Under-age Donor Rejection (Expected to FAIL)",
-        "sql": """INSERT INTO Donor (name, dob, gender, blood_group, phone, district_id, latitude, longitude)
-VALUES ('Too Young', CURDATE() - INTERVAL 16 YEAR, 'Male', 'O+', '9222222201', 1, 26.9, 75.8);"""
-    },
-    {
-        "category": "Integrity Trigger Tests",
-        "title": "C2: Bad Phone Number Check (Expected to FAIL)",
-        "sql": """INSERT INTO Donor (name, dob, gender, blood_group, phone, district_id, latitude, longitude)
-VALUES ('Bad Phone', CURDATE() - INTERVAL 30 YEAR, 'Male', 'O+', '12345', 1, 26.9, 75.8);"""
-    },
-    {
-        "category": "Performance (EXPLAIN)",
-        "title": "D1: Query Plan with idx_donor_search",
-        "sql": """EXPLAIN SELECT donor_id FROM Donor
- WHERE status = 'Active' AND blood_group = 'O+' AND (next_eligible_date IS NULL OR next_eligible_date <= CURDATE());"""
-    }
-]
+def database_error_message(err):
+    return err.args[1] if len(err.args) > 1 else str(err)
 
-# --- Core Routes ---
+
+def get_request_contacts(request_id):
+    return db.query(
+        """
+        SELECT rd.allocation_id, rd.donor_id, d.name AS donor_name,
+               SUBSTRING_INDEX(d.name, ' ', 1) AS donor_first_name,
+               d.blood_group, rd.notification_status, rd.response_status,
+               rd.units_offered,
+               CASE
+                   WHEN rd.response_status IS NULL OR rd.response_status = 'Pending'
+                       THEN rd.notification_status
+                   ELSE rd.response_status
+               END AS status
+          FROM Request_Donor rd
+          JOIN Donor d ON d.donor_id = rd.donor_id
+         WHERE rd.request_id = %s
+         ORDER BY rd.allocation_id;
+        """,
+        (request_id,),
+    )
+
 
 @app.route("/")
 def index():
+    if not session.get("user_id"):
+        return render_template("login.html")
     return render_template("index.html")
 
-@app.route("/api/locations")
-def get_locations():
-    districts = db.query("SELECT district_id, name, latitude, longitude FROM District ORDER BY name")
-    hospitals = db.query("SELECT org_id, name, latitude, longitude FROM Organization WHERE org_type = 'Hospital' AND status = 'Approved' ORDER BY name")
-    return jsonify({
-        "districts": districts,
-        "hospitals": hospitals
-    })
 
-@app.route("/api/open-requests")
-def get_open_requests():
-    rows = db.query("""
-        SELECT r.request_id, r.requester_name, r.patient_blood_grp, r.units_needed,
-               r.status, r.urgency, r.created_at, o.name AS hospital_name,
-               (SELECT COUNT(*) FROM Request_Contact rc WHERE rc.request_id = r.request_id) AS contacted_count,
-               (SELECT COUNT(*) FROM Request_Contact rc WHERE rc.request_id = r.request_id AND rc.status = 'Accepted') AS accepted_count
-          FROM Blood_Request r
-          JOIN Organization o ON o.org_id = r.hospital_org_id
-         ORDER BY r.request_id DESC
-         LIMIT 20;
-    """)
-    return jsonify(rows)
+@app.before_request
+def require_login():
+    public_endpoints = {
+        "index",
+        "login",
+        "register_account",
+        "otp_login",
+        "logout",
+        "static",
+    }
+    if request.endpoint not in public_endpoints and not session.get("user_id"):
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "error_message": "Please sign in to continue."}), 401
+        return redirect("/")
 
-# =====================================================================
-# CORE FLOWS: OTP, REGISTRATION, REQUEST, EXPAND
-# =====================================================================
 
-# 1. OTP SERVICE
-@app.route("/api/otp/send", methods=["POST"])
-def send_otp():
-    data = request.json or {}
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    if not email:
+        return jsonify({"success": False, "error_message": "Email is required."}), 400
+
+    users = db.query(
+        "SELECT user_id, email FROM User_Account WHERE email = %s LIMIT 1;",
+        (email,),
+    )
+    if not users:
+        return jsonify({"success": False, "error_message": "No account found for that email."}), 401
+
+    session.clear()
+    session["user_id"] = users[0]["user_id"]
+    session["email"] = users[0]["email"]
+    return jsonify({"success": True, "message": "Signed in successfully."})
+
+
+@app.route("/api/auth/register", methods=["POST"])
+def register_account():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
     phone = (data.get("phone") or "").strip()
-    purpose = (data.get("purpose") or "Blood Request").strip()
-    
-    if not PHONE_REGEX.match(phone):
-        return jsonify({"success": False, "error_message": "Invalid Indian 10-digit mobile number (starts with 6-9)."}), 400
-    if purpose not in ("Donor Registration", "Blood Request"):
-        return jsonify({"success": False, "error_message": "Purpose must be 'Donor Registration' or 'Blood Request'."}), 400
-        
-    result = db.call_procedure_with_out("sp_send_otp", [phone, purpose], ["@code"])
-    if result.get("success"):
-        code = result.get("out", {}).get("code")
-        return jsonify({
-            "success": True,
-            "message": f"OTP sent to {phone}",
-            "demo_otp": code  # Exposed for simulation and testing
-        })
-    return jsonify(result), 400
-
-@app.route("/api/otp/verify", methods=["POST"])
-def verify_otp():
-    data = request.json or {}
-    phone = (data.get("phone") or "").strip()
-    purpose = (data.get("purpose") or "").strip()
-    code = (data.get("otp_code") or "").strip()
-    
-    if not phone or not code or not purpose:
-        return jsonify({"success": False, "error_message": "Phone, purpose, and otp_code are required."}), 400
-        
-    result = db.call_procedure("sp_verify_otp", [phone, purpose, code])
-    if result.get("success"):
-        return jsonify({
-            "success": True,
-            "message": f"Mobile {phone} verified successfully for '{purpose}'."
-        })
-    return jsonify(result), 400
-
-# 2. DONOR REGISTRATION & AGE VALIDATION TRIGGER
-@app.route("/api/donor/register", methods=["POST"])
-def register_donor():
-    data = request.json or {}
-    name = (data.get("name") or "").strip()
-    dob = (data.get("dob") or "").strip()
-    gender = (data.get("gender") or "").strip()
-    blood_group = clean_blood_group(data.get("blood_group"))
-    phone = (data.get("phone") or "").strip()
-    
-    if not blood_group:
-        return jsonify({"success": False, "error_message": "Valid blood group (A+, A-, B+, B-, AB+, AB-, O+, O-) is required."}), 400
-
-    district_id, err = parse_int_param(data.get("district_id"), "district_id", required=True)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-        
-    lat, err = parse_float_param(data.get("latitude"), "latitude", default=26.9124, min_val=-90, max_val=90)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-        
-    lng, err = parse_float_param(data.get("longitude"), "longitude", default=75.7873, min_val=-180, max_val=180)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    if not name or not dob or not gender:
-        return jsonify({"success": False, "error_message": "Name, DOB, gender, blood group, and phone are required."}), 400
-    if not PHONE_REGEX.match(phone):
-        return jsonify({"success": False, "error_message": "Phone number must be a valid 10-digit Indian mobile (starts with 6-9)."}), 400
+    password = data.get("password") or ""
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 100:
+        return jsonify({"success": False, "error_message": "Enter a valid email address."}), 400
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({"success": False, "error_message": "Enter a valid 10-digit Indian phone number."}), 400
+    if len(password) < 8:
+        return jsonify({"success": False, "error_message": "Password must be at least 8 characters."}), 400
 
     conn = db.get_connection(autocommit=False)
     try:
         with conn.cursor() as cursor:
-            # Trigger 'trg_donor_age_check' checks age between 18 and 65
-            sql = """
-                INSERT INTO Donor (name, dob, gender, blood_group, phone, district_id, latitude, longitude)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
-            """
-            cursor.execute(sql, (name, dob, gender, blood_group, phone, district_id, lat, lng))
-            donor_id = cursor.lastrowid
-            
-            # Send OTP for registration
-            cursor.execute("CALL sp_send_otp(%s, 'Donor Registration', @code);", (phone,))
-            cursor.execute("SELECT @code AS code;")
-            row = cursor.fetchone()
-            demo_code = row.get("code") if row else None
-            
-            conn.commit()
-            return jsonify({
-                "success": True,
-                "donor_id": donor_id,
-                "message": f"Donor registered! Age verified. Please verify mobile with OTP.",
-                "demo_otp": demo_code
-            })
-    except Exception as err:
+            cursor.execute(
+                """
+                INSERT INTO User_Account (email, phone, password_hash)
+                VALUES (%s, %s, %s);
+                """,
+                (email, phone, generate_password_hash(password)),
+            )
+            user_id = cursor.lastrowid
+        conn.commit()
+        session.clear()
+        session["user_id"] = user_id
+        session["email"] = email
+        return jsonify({"success": True, "message": "Account created successfully."})
+    except pymysql.err.IntegrityError as err:
         conn.rollback()
-        err_msg = err.args[1] if len(err.args) > 1 else str(err)
-        return jsonify({"success": False, "error_message": err_msg}), 400
+        if err.args and err.args[0] == 1062:
+            return jsonify({
+                "success": False,
+                "error_message": "An account with that email or phone number already exists.",
+            }), 409
+        app.logger.exception("Account registration failed")
+        return jsonify({"success": False, "error_message": "Account creation failed. Please try again."}), 500
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        app.logger.exception("Account registration failed")
+        return jsonify({"success": False, "error_message": "Account creation failed. Please try again."}), 500
     finally:
         conn.close()
 
-# 3. EMERGENCY BLOOD REQUEST CREATION
+
+@app.route("/api/auth/otp-login", methods=["POST"])
+def otp_login():
+    data = request.get_json(silent=True) or {}
+    phone = (data.get("phone") or "").strip()
+    otp = (data.get("otp") or "").strip()
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({"success": False, "error_message": "Enter a valid 10-digit Indian phone number."}), 400
+    if otp != DEMO_LOGIN_OTP:
+        return jsonify({"success": False, "error_message": "Invalid OTP."}), 401
+
+    users = db.query(
+        "SELECT user_id, email FROM User_Account WHERE phone = %s LIMIT 1;",
+        (phone,),
+    )
+    if not users:
+        return jsonify({"success": False, "error_message": "No account was found for that phone number."}), 401
+
+    session.clear()
+    session["user_id"] = users[0]["user_id"]
+    session["email"] = users[0]["email"]
+    return jsonify({"success": True, "message": "Signed in successfully."})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return jsonify({"success": True})
+
+
+@app.route("/api/locations")
+def get_locations():
+    cities = db.query(
+        """
+        SELECT city FROM Requester WHERE city IS NOT NULL AND city <> ''
+        UNION
+        SELECT city FROM Donor WHERE city IS NOT NULL AND city <> ''
+        UNION
+        SELECT city FROM Blood_Request WHERE city IS NOT NULL AND city <> ''
+        ORDER BY city;
+        """
+    )
+    return jsonify({"cities": cities})
+
+
+@app.route("/api/open-requests")
+def get_open_requests():
+    rows = db.query(
+        """
+        SELECT br.request_id, r.name AS requester_name, br.blood_group,
+               br.units_required, br.units_fulfilled, br.city, br.pincode,
+               br.urgency, br.request_status, br.created_at,
+               (SELECT COUNT(*) FROM Request_Donor rd
+                 WHERE rd.request_id = br.request_id) AS contacted_count,
+               (SELECT COUNT(*) FROM Request_Donor rd
+                 WHERE rd.request_id = br.request_id
+                   AND rd.response_status = 'Accepted') AS accepted_count
+          FROM Blood_Request br
+          JOIN Requester r ON r.requester_id = br.requester_id
+         WHERE br.request_status = 'Open'
+         ORDER BY br.request_id DESC
+         LIMIT 20;
+        """
+    )
+    return jsonify(rows)
+
+
+@app.route("/api/otp/send", methods=["POST"])
+def send_otp():
+    data = request.get_json(silent=True) or {}
+    phone = (data.get("phone") or "").strip()
+    purpose = (data.get("purpose") or "Blood Request").strip()
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({
+            "success": False,
+            "error_message": "Invalid Indian 10-digit mobile number (starts with 6-9).",
+        }), 400
+    if purpose not in ("Donor Registration", "Blood Request"):
+        return jsonify({
+            "success": False,
+            "error_message": "Purpose must be 'Donor Registration' or 'Blood Request'.",
+        }), 400
+    return jsonify({
+        "success": False,
+        "error_message": "OTP verification is not available; registration and requests are created directly.",
+    }), 410
+
+
+@app.route("/api/otp/verify", methods=["POST"])
+def verify_otp():
+    data = request.get_json(silent=True) or {}
+    phone = (data.get("phone") or "").strip()
+    purpose = (data.get("purpose") or "").strip()
+    code = (data.get("otp_code") or "").strip()
+    if not phone or not code or not purpose:
+        return jsonify({
+            "success": False,
+            "error_message": "Phone, purpose, and otp_code are required.",
+        }), 400
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({"success": False, "error_message": "Invalid phone format."}), 400
+    if purpose not in ("Donor Registration", "Blood Request"):
+        return jsonify({"success": False, "error_message": "Invalid purpose."}), 400
+    if not re.fullmatch(r"[0-9]{6}", code):
+        return jsonify({"success": False, "error_message": "otp_code must contain 6 digits."}), 400
+    return jsonify({
+        "success": False,
+        "error_message": "OTP verification is not available; no verification code is stored.",
+    }), 410
+
+
+@app.route("/api/donor/register", methods=["POST"])
+def register_donor():
+    data = request.get_json(silent=True) or {}
+    physical_check = data.get("physical_check")
+    if (
+        not isinstance(physical_check, list)
+        or len(physical_check) != 9
+        or any(type(answer) is not bool for answer in physical_check)
+    ):
+        return jsonify({
+            "success": False,
+            "error_message": "Complete the eligibility check before registering.",
+        }), 400
+
+    name = (data.get("name") or "").strip()
+    blood_group = clean_blood_group(data.get("blood_group"))
+    email = (data.get("email") or "").strip() or None
+    phone = (data.get("phone") or "").strip()
+    city = (data.get("city") or "").strip()
+    pincode = (data.get("pincode") or "").strip() or None
+    dob, err = parse_date_param(data.get("date_of_birth"), "date_of_birth", required=True)
+    if err:
+        return jsonify({"success": False, "error_message": err}), 400
+    last_donation_date, err = parse_date_param(
+        data.get("last_donation_date"), "last_donation_date"
+    )
+    if err:
+        return jsonify({"success": False, "error_message": err}), 400
+
+    if not name or not blood_group or not phone or not city:
+        return jsonify({
+            "success": False,
+            "error_message": "Name, date of birth, blood group, phone, and city are required.",
+        }), 400
+    if len(name) > 100:
+        return jsonify({"success": False, "error_message": "Name must be at most 100 characters."}), 400
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({
+            "success": False,
+            "error_message": "Phone number must be a valid 10-digit Indian mobile (starts with 6-9).",
+        }), 400
+    if email and len(email) > 100:
+        return jsonify({"success": False, "error_message": "Email must be at most 100 characters."}), 400
+    if len(city) > 100:
+        return jsonify({"success": False, "error_message": "City must be at most 100 characters."}), 400
+    if pincode and len(pincode) > 10:
+        return jsonify({"success": False, "error_message": "Pincode must be at most 10 characters."}), 400
+
+    today = date.today()
+    if dob > today:
+        return jsonify({"success": False, "error_message": "Date of birth cannot be in the future."}), 400
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    if age < 18 or age > 65:
+        return jsonify({
+            "success": False,
+            "error_message": "Donor age must be between 18 and 65.",
+        }), 400
+    if last_donation_date and last_donation_date > today:
+        return jsonify({
+            "success": False,
+            "error_message": "Last donation date cannot be in the future.",
+        }), 400
+
+    conn = db.get_connection(autocommit=False)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO Donor
+                    (name, blood_group, email, available, last_donation_date,
+                     date_of_birth, phone, city, pincode)
+                VALUES (%s, %s, %s, TRUE, %s, %s, %s, %s, %s);
+                """,
+                (name, blood_group, email, last_donation_date, dob, phone, city, pincode),
+            )
+            donor_id = cursor.lastrowid
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "donor_id": donor_id,
+            "message": "Donor registered successfully.",
+        })
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        return jsonify({"success": False, "error_message": database_error_message(err)}), 400
+    finally:
+        conn.close()
+
+
 @app.route("/api/request/create", methods=["POST"])
 def create_request():
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     name = (data.get("requester_name") or "").strip()
     phone = (data.get("requester_phone") or "").strip()
-    blood_group = clean_blood_group(data.get("patient_blood_grp"))
-    if not blood_group:
-        return jsonify({"success": False, "error_message": "Valid patient blood group (A+, A-, B+, B-, AB+, AB-, O+, O-) is required."}), 400
-
-    units, err = parse_int_param(data.get("units_needed"), "units_needed", required=True, min_val=1, max_val=10)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-    hospital_id, err = parse_int_param(data.get("hospital_org_id"), "hospital_org_id", required=True)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-    urgency = (data.get("urgency") or "Urgent").strip()
-    valid_hours, err = parse_int_param(data.get("valid_hours"), "valid_hours", default=24, min_val=1, max_val=72)
-    if err:
-        return jsonify({"success": False, "error_message": err}), 400
-
-    if not name or not phone:
-        return jsonify({"success": False, "error_message": "Requester name, phone, and patient blood group are required."}), 400
-    if not PHONE_REGEX.match(phone):
-        return jsonify({"success": False, "error_message": "Invalid phone format."}), 400
-
-    result = db.call_procedure_with_out(
-        "sp_create_request",
-        [name, phone, blood_group, units, hospital_id, urgency, valid_hours],
-        ["@rid"]
+    city = (data.get("city") or "").strip()
+    pincode = (data.get("pincode") or "").strip() or None
+    blood_group = clean_blood_group(data.get("blood_group"))
+    units, err = parse_int_param(
+        data.get("units_required"), "units_required", required=True, min_val=1, max_val=10
     )
-    if result.get("success"):
-        raw_rid = result.get("out", {}).get("rid")
-        try:
-            rid = int(raw_rid) if raw_rid is not None else None
-        except (ValueError, TypeError):
-            rid = raw_rid
+    if err:
+        return jsonify({"success": False, "error_message": err}), 400
+    urgency = (data.get("urgency") or "24 hours").strip()
+    valid_durations = {"12 hours", "24 hours", "48 hours", "4 days"}
+
+    if not blood_group:
+        return jsonify({
+            "success": False,
+            "error_message": "Valid blood group (A+, A-, B+, B-, AB+, AB-, O+, O-) is required.",
+        }), 400
+    if not name or not phone or not city:
+        return jsonify({
+            "success": False,
+            "error_message": "Requester name, phone, and city are required.",
+        }), 400
+    if len(name) > 100:
+        return jsonify({"success": False, "error_message": "Requester name must be at most 100 characters."}), 400
+    if not re.fullmatch(r"[6-9][0-9]{9}", phone):
+        return jsonify({"success": False, "error_message": "Invalid phone format."}), 400
+    if len(city) > 100:
+        return jsonify({"success": False, "error_message": "City must be at most 100 characters."}), 400
+    if pincode and len(pincode) > 10:
+        return jsonify({"success": False, "error_message": "Pincode must be at most 10 characters."}), 400
+    if urgency not in valid_durations:
+        return jsonify({
+            "success": False,
+            "error_message": "Request validity must be 12 hours, 24 hours, 48 hours, or 4 days.",
+        }), 400
+
+    conn = db.get_connection(autocommit=False)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO Requester (name, phone, city) VALUES (%s, %s, %s);",
+                (name, phone, city),
+            )
+            requester_id = cursor.lastrowid
+            cursor.execute(
+                """
+                INSERT INTO Blood_Request
+                    (requester_id, blood_group, units_required, city,
+                     units_fulfilled, urgency, pincode, request_status)
+                VALUES (%s, %s, %s, %s, 0, %s, %s, 'Open');
+                """,
+                (requester_id, blood_group, units, city, urgency, pincode),
+            )
+            request_id = cursor.lastrowid
+        conn.commit()
         return jsonify({
             "success": True,
-            "request_id": rid,
-            "message": f"Blood Request #{rid} created successfully! Status is Open."
+            "request_id": request_id,
+            "message": "Blood request created successfully.",
         })
-    return jsonify(result), 400
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        return jsonify({"success": False, "error_message": database_error_message(err)}), 400
+    finally:
+        conn.close()
 
-# 4. EXPAND SEARCH & NOTIFY DONORS
+
 @app.route("/api/request/expand-search", methods=["POST"])
 def expand_search():
-    data = request.json or {}
-    request_id, err = parse_int_param(data.get("request_id"), "request_id", required=True)
+    data = request.get_json(silent=True) or {}
+    request_id, err = parse_int_param(data.get("request_id"), "request_id", required=True, min_val=1)
     if err:
         return jsonify({"success": False, "error_message": err}), 400
-    min_contacts, err = parse_int_param(data.get("min_contacts"), "min_contacts", default=4, min_val=1, max_val=20)
+    min_contacts, err = parse_int_param(
+        data.get("min_contacts"), "min_contacts", default=4, min_val=1, max_val=20
+    )
     if err:
         return jsonify({"success": False, "error_message": err}), 400
 
-    result = db.call_procedure("sp_expand_search", [request_id, min_contacts])
-    if result.get("success"):
-        summary = result.get("data", [{}])[0]
-        # Query contacted donors queue
-        contacts = db.query("""
-            SELECT rc.contact_id, rc.donor_id, SUBSTRING_INDEX(d.name, ' ', 1) AS donor_first_name,
-                   d.blood_group, rc.radius_km, rc.status, rc.contacted_at, rc.responded_at
-              FROM Request_Contact rc
-              JOIN Donor d ON d.donor_id = rc.donor_id
-             WHERE rc.request_id = %s
-             ORDER BY rc.contact_id;
-        """, (request_id,))
+    rows = db.query(
+        """
+        SELECT request_id, blood_group, units_required, units_fulfilled, city,
+               request_status
+          FROM Blood_Request
+         WHERE request_id = %s;
+        """,
+        (request_id,),
+    )
+    if not rows:
+        return jsonify({"success": False, "error_message": "Request not found."}), 404
+    blood_request = rows[0]
+    if blood_request["request_status"] != "Open":
         return jsonify({
-            "success": True,
-            "donors_contacted": summary.get("donors_contacted", 0),
-            "radius_reached_km": summary.get("radius_reached_km", 25),
-            "contacts": contacts
-        })
-    return jsonify(result), 400
+            "success": False,
+            "error_message": "Donors can only be matched to open requests.",
+        }), 409
+    if blood_request["blood_group"] not in COMPATIBLE_DONOR_GROUPS:
+        return jsonify({
+            "success": False,
+            "error_message": "The request has an invalid blood group.",
+        }), 400
+
+    remaining_units = max(
+        0, int(blood_request["units_required"]) - int(blood_request["units_fulfilled"] or 0)
+    )
+    target_count = min(min_contacts, remaining_units)
+    compatible_groups = COMPATIBLE_DONOR_GROUPS[blood_request["blood_group"]]
+    group_placeholders = ", ".join(["%s"] * len(compatible_groups))
+    conn = db.get_connection(autocommit=False)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT d.donor_id
+                  FROM Donor d
+                  LEFT JOIN Request_Donor rd
+                    ON rd.request_id = %s AND rd.donor_id = d.donor_id
+                 WHERE d.city = %s
+                   AND d.blood_group IN ({group_placeholders})
+                   AND d.available = TRUE
+                   AND rd.allocation_id IS NULL
+                 ORDER BY d.donor_id
+                 LIMIT %s;
+                """,
+                (request_id, blood_request["city"], *compatible_groups, target_count),
+            )
+            donor_rows = cursor.fetchall()
+            for donor_row in donor_rows:
+                cursor.execute(
+                    """
+                    INSERT INTO Request_Donor
+                        (request_id, donor_id, notification_status,
+                         response_status, units_offered)
+                    VALUES (%s, %s, 'Sent', 'Pending', 1);
+                    """,
+                    (request_id, donor_row["donor_id"]),
+                )
+        conn.commit()
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        return jsonify({"success": False, "error_message": database_error_message(err)}), 400
+    finally:
+        conn.close()
+
+    contacts = get_request_contacts(request_id)
+    return jsonify({
+        "success": True,
+        "donors_contacted": len(donor_rows),
+        "city": blood_request["city"],
+        "contacts": contacts,
+    })
+
 
 @app.route("/api/request/<int:request_id>/status")
 def get_request_status(request_id):
-    req_rows = db.query("""
-        SELECT r.request_id, r.requester_name, r.patient_blood_grp, r.units_needed,
-               r.status, r.urgency, r.created_at, o.name AS hospital_name
-          FROM Blood_Request r
-          JOIN Organization o ON o.org_id = r.hospital_org_id
-         WHERE r.request_id = %s;
-    """, (request_id,))
+    req_rows = db.query(
+        """
+        SELECT br.request_id, r.name AS requester_name, br.blood_group,
+               br.units_required, br.units_fulfilled, br.urgency,
+               br.request_status, br.created_at, br.city, br.pincode
+          FROM Blood_Request br
+          JOIN Requester r ON r.requester_id = br.requester_id
+         WHERE br.request_id = %s;
+        """,
+        (request_id,),
+    )
     if not req_rows:
         return jsonify({"success": False, "error_message": "Request not found"}), 404
-        
-    contacts = db.query("""
-        SELECT rc.contact_id, rc.donor_id, SUBSTRING_INDEX(d.name, ' ', 1) AS donor_first_name,
-               d.blood_group, rc.radius_km, rc.status, rc.contacted_at, rc.responded_at
-              FROM Request_Contact rc
-              JOIN Donor d ON d.donor_id = rc.donor_id
-             WHERE rc.request_id = %s
-             ORDER BY rc.contact_id;
-    """, (request_id,))
-    
-    # Check if matched and privacy reveal view
-    accepted = db.query("SELECT * FROM v_accepted_contacts WHERE request_id = %s", (request_id,))
-    
+
+    contacts = get_request_contacts(request_id)
+    accepted_donors = db.query(
+        """
+        SELECT d.donor_id, d.name AS donor_name, d.phone AS donor_phone,
+               d.blood_group, rd.units_offered
+          FROM Request_Donor rd
+          JOIN Donor d ON d.donor_id = rd.donor_id
+         WHERE rd.request_id = %s
+           AND rd.response_status = 'Accepted'
+         ORDER BY rd.allocation_id;
+        """,
+        (request_id,),
+    )
     return jsonify({
         "success": True,
         "request": req_rows[0],
         "contacts": contacts,
-        "accepted_donors": accepted
+        "accepted_donors": accepted_donors,
     })
 
-# 5. DONOR ACCEPTS OR DECLINES (WITH PRIVACY TRANSITION)
+
 @app.route("/api/request/respond", methods=["POST"])
 def respond_request():
-    data = request.json or {}
-    contact_id, err = parse_int_param(data.get("contact_id"), "contact_id", required=True)
+    data = request.get_json(silent=True) or {}
+    allocation_id, err = parse_int_param(
+        data.get("allocation_id", data.get("contact_id")),
+        "allocation_id",
+        required=True,
+        min_val=1,
+    )
     if err:
         return jsonify({"success": False, "error_message": err}), 400
-    response = (data.get("response") or "").strip().capitalize()
-    if response not in ("Accepted", "Declined"):
-        return jsonify({"success": False, "error_message": "Response must be 'Accepted' or 'Declined'."}), 400
+    response_status = (data.get("response_status", data.get("response")) or "").strip().capitalize()
+    if response_status not in ("Accepted", "Declined"):
+        return jsonify({
+            "success": False,
+            "error_message": "Response must be 'Accepted' or 'Declined'.",
+        }), 400
 
-    result = db.call_procedure("sp_respond_to_request", [contact_id, response])
-    if result.get("success"):
-        # Check current request status
-        row = db.query("""
-            SELECT r.request_id, r.status, r.units_needed
-              FROM Request_Contact rc
-              JOIN Blood_Request r ON r.request_id = rc.request_id
-             WHERE rc.contact_id = %s;
-        """, (contact_id,))
-        req_info = row[0] if row else {}
+    conn = db.get_connection(autocommit=False)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT br.request_id, br.units_required
+                  FROM Request_Donor rd
+                  JOIN Blood_Request br ON br.request_id = rd.request_id
+                 WHERE rd.allocation_id = %s
+                   AND rd.response_status = 'Pending'
+                   AND br.request_status = 'Open'
+                 FOR UPDATE;
+                """,
+                (allocation_id,),
+            )
+            req_info = cursor.fetchone()
+            if not req_info:
+                conn.rollback()
+                return jsonify({
+                    "success": False,
+                    "error_message": "Allocation not found or already answered.",
+                }), 404
+
+            cursor.execute(
+                "UPDATE Request_Donor SET response_status = %s WHERE allocation_id = %s;",
+                (response_status, allocation_id),
+            )
+            if response_status == "Accepted":
+                cursor.execute(
+                    """
+                    SELECT COALESCE(SUM(units_offered), 0) AS accepted_units
+                      FROM Request_Donor
+                     WHERE request_id = %s AND response_status = 'Accepted';
+                    """,
+                    (req_info["request_id"],),
+                )
+                accepted_units = cursor.fetchone()["accepted_units"]
+                if accepted_units >= req_info["units_required"]:
+                    cursor.execute(
+                        "UPDATE Blood_Request SET request_status = 'Matched' WHERE request_id = %s;",
+                        (req_info["request_id"],),
+                    )
+            cursor.execute(
+                "SELECT request_status FROM Blood_Request WHERE request_id = %s;",
+                (req_info["request_id"],),
+            )
+            request_status = cursor.fetchone()["request_status"]
+        conn.commit()
         return jsonify({
             "success": True,
-            "message": f"Response '{response}' recorded successfully.",
-            "request_id": req_info.get("request_id"),
-            "request_status": req_info.get("status")
+            "message": f"Response '{response_status}' recorded successfully.",
+            "request_id": req_info["request_id"],
+            "request_status": request_status,
         })
-    return jsonify(result), 400
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        return jsonify({"success": False, "error_message": database_error_message(err)}), 400
+    finally:
+        conn.close()
 
-# --- Interactive SQL & Presets ---
+
+PRESET_QUERIES = [
+    {
+        "category": "Donors",
+        "title": "Available donors",
+        "sql": "SELECT donor_id, name, blood_group, city FROM Donor WHERE available = TRUE ORDER BY donor_id;",
+    },
+    {
+        "category": "Requests",
+        "title": "Open blood requests",
+        "sql": """SELECT request_id, requester_id, blood_group, units_required,
+       units_fulfilled, city, urgency, request_status, created_at
+  FROM Blood_Request
+ WHERE request_status = 'Open'
+ ORDER BY request_id DESC;""",
+    },
+    {
+        "category": "Allocations",
+        "title": "Request and donor responses",
+        "sql": """SELECT rd.allocation_id, rd.request_id, rd.donor_id,
+       rd.notification_status, rd.response_status, rd.units_offered
+  FROM Request_Donor rd
+ ORDER BY rd.allocation_id;""",
+    },
+    {
+        "category": "Donations",
+        "title": "Recorded donations",
+        "sql": """SELECT donation_id, allocation_id, units_donated,
+       donation_date, donation_status
+  FROM Donation
+ ORDER BY donation_id;""",
+    },
+]
+
 
 @app.route("/api/demo-queries")
 def get_demo_queries():
     return jsonify(PRESET_QUERIES)
 
+
 @app.route("/api/execute-sql", methods=["POST"])
 def execute_sql():
-    data = request.json or {}
-    sql = data.get("sql", "").strip()
+    data = request.get_json(silent=True) or {}
+    sql = (data.get("sql") or "").strip()
     if not sql:
         return jsonify({"success": False, "error_message": "SQL query cannot be empty."}), 400
-    
-    # Block destructive statements in interactive console to prevent accidental table destruction
     if BLOCKED_SQL_KEYWORDS.search(sql):
         return jsonify({
             "success": False,
-            "error_message": "Destructive SQL commands (DROP DATABASE/TABLE, TRUNCATE, ALTER TABLE) are blocked in this console for safety."
+            "error_message": (
+                "Destructive SQL commands (DROP DATABASE/TABLE, TRUNCATE, "
+                "ALTER TABLE) are blocked in this console for safety."
+            ),
         }), 403
-
     result = db.execute_raw(sql)
     return jsonify(result)
+
 
 if __name__ == "__main__":
     cfg = db.load_config()
@@ -408,5 +720,5 @@ if __name__ == "__main__":
         host=server_cfg.get("host", "127.0.0.1"),
         port=int(server_cfg.get("port", 5000)),
         debug=server_cfg.get("debug", True),
-        use_reloader=False
+        use_reloader=False,
     )
