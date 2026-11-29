@@ -62,20 +62,21 @@ if [ -z "$MYSQL_MODE" ]; then
     exit 1
 fi
 
-# Ensure blood_network schema and seed data are loaded
+# Ensure the schema is applied on every launch so new tables are added to
+# existing databases as well as fresh installations.
 MYSQL_CMD="mysql -u root"
 if [ "$MYSQL_MODE" = "local" ]; then
     MYSQL_CMD="mysql -u root -S $LOCAL_SOCKET"
 fi
 
-DONOR_COUNT=$($MYSQL_CMD -D blood_network -se "SELECT COUNT(*) FROM Donor;" 2>/dev/null || echo "0")
+$MYSQL_CMD < 01_schema.sql
+DONOR_COUNT=$($MYSQL_CMD -D BloodBank -se "SELECT COUNT(*) FROM Donor;" 2>/dev/null || echo "0")
 if [ "$DONOR_COUNT" = "0" ] || [ -z "$DONOR_COUNT" ]; then
-    echo "[*] Database 'blood_network' is missing or unseeded. Loading 01_schema.sql and 02_seed.sql..."
-    $MYSQL_CMD < 01_schema.sql
+    echo "[*] Database 'BloodBank' is missing or unseeded. Loading 02_seed.sql..."
     $MYSQL_CMD < 02_seed.sql
-    echo "[+] Schema and seed data successfully loaded into blood_network."
+    echo "[+] Schema and seed data successfully loaded into BloodBank."
 else
-    echo "[+] Database 'blood_network' is populated ($DONOR_COUNT donors registered)."
+    echo "[+] Database 'BloodBank' is populated ($DONOR_COUNT donors registered)."
 fi
 
 # Ensure Python virtual environment and dependencies

@@ -4,7 +4,7 @@
     "port": 3306,
     "user": "root",
     "password": "",
-    "database": "blood_network",
+    "database": "BloodBank",
     "unix_socket": "/var/run/mysqld/mysqld.sock",
     "fallback_socket": "/tmp/raktkhoj_mysql.sock",
     "fallback_port": 3307

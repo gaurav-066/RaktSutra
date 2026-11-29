@@ -23,7 +23,7 @@ def get_connection(autocommit=True):
     db_cfg = config.get("database", {})
     user     = db_cfg.get("user", "root")
     password = db_cfg.get("password", "")
-    database = db_cfg.get("database", "blood_network")  
+    database = db_cfg.get("database", "BloodBank")
 
     attempts = []  # list of (label, kwargs)
 
@@ -152,9 +152,7 @@ def call_procedure_with_out(proc_name, in_args, out_vars):
     Call a stored procedure that has OUT parameters.
 
     Example:
-        call_procedure_with_out('sp_send_otp',
-                                ['9333333301', 'Blood Request'],
-                                ['@code'])
+        call_procedure_with_out('my_routine', ['input_value'], ['@result'])
     Returns:
         {'success': True, 'out': {'code': '123456'}, 'data': [...]}
     """
