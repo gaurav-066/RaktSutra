@@ -1,4 +1,3 @@
--- BloodBank query examples. Run after creating the schema in 01_schema.sql.
 USE BloodBank;
 
 -- 1. Available donors for a blood group, with optional location details.
