@@ -98,7 +98,24 @@ def get_request_contacts(request_id):
 def index():
     if not session.get("user_id"):
         return render_template("login.html")
-    return render_template("index.html")
+    registered_donor = None
+    donor_id = session.get("donor_id")
+    phone = session.get("phone")
+    if donor_id or phone:
+        rows = db.query(
+            """
+            SELECT donor_id, name, blood_group, phone, city
+              FROM Donor
+             WHERE (%s IS NOT NULL AND donor_id = %s)
+                OR (%s IS NOT NULL AND phone = %s)
+             LIMIT 1;
+            """,
+            (donor_id, donor_id, phone, phone),
+        )
+        if rows:
+            registered_donor = rows[0]
+            session["donor_id"] = registered_donor["donor_id"]
+    return render_template("index.html", registered_donor=registered_donor)
 
 
 @app.before_request
@@ -343,6 +360,19 @@ def register_donor():
     try:
         with conn.cursor() as cursor:
             cursor.execute(
+                "SELECT donor_id FROM Donor WHERE phone = %s LIMIT 1;",
+                (phone,),
+            )
+            existing = cursor.fetchone()
+            if existing:
+                conn.rollback()
+                session["donor_id"] = existing["donor_id"]
+                return jsonify({
+                    "success": False,
+                    "error_message": "You've already been registered as a donor.",
+                }), 409
+
+            cursor.execute(
                 """
                 INSERT INTO Donor
                     (name, blood_group, email, available, last_donation_date,
@@ -353,9 +383,14 @@ def register_donor():
             )
             donor_id = cursor.lastrowid
         conn.commit()
+        session["donor_id"] = donor_id
         return jsonify({
             "success": True,
             "donor_id": donor_id,
+            "name": name,
+            "blood_group": blood_group,
+            "phone": phone,
+            "city": city,
             "message": "Donor registered successfully.",
         })
     except pymysql.MySQLError as err:
@@ -553,10 +588,12 @@ def get_request_status(request_id):
     contacts = get_request_contacts(request_id)
     accepted_donors = db.query(
         """
-        SELECT d.donor_id, d.name AS donor_name, d.phone AS donor_phone,
-               d.blood_group, rd.units_offered
+        SELECT rd.allocation_id, d.donor_id, d.name AS donor_name,
+               d.phone AS donor_phone, d.blood_group, rd.units_offered,
+               dn.donation_id, dn.donation_status, dn.units_donated, dn.donation_date
           FROM Request_Donor rd
           JOIN Donor d ON d.donor_id = rd.donor_id
+          LEFT JOIN Donation dn ON dn.allocation_id = rd.allocation_id
          WHERE rd.request_id = %s
            AND rd.response_status = 'Accepted'
          ORDER BY rd.allocation_id;
@@ -642,6 +679,117 @@ def respond_request():
             "message": f"Response '{response_status}' recorded successfully.",
             "request_id": req_info["request_id"],
             "request_status": request_status,
+        })
+    except pymysql.MySQLError as err:
+        conn.rollback()
+        return jsonify({"success": False, "error_message": database_error_message(err)}), 400
+    finally:
+        conn.close()
+
+
+@app.route("/api/request/confirm-donation", methods=["POST"])
+def confirm_donation():
+    data = request.get_json(silent=True) or {}
+    allocation_id, err = parse_int_param(
+        data.get("allocation_id"), "allocation_id", required=True, min_val=1
+    )
+    if err:
+        return jsonify({"success": False, "error_message": err}), 400
+    donated = bool(data.get("donated", False))
+
+    conn = db.get_connection(autocommit=False)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT rd.allocation_id, rd.request_id, rd.donor_id, rd.units_offered,
+                       br.units_required, br.request_status
+                  FROM Request_Donor rd
+                  JOIN Blood_Request br ON br.request_id = rd.request_id
+                 WHERE rd.allocation_id = %s
+                   AND rd.response_status = 'Accepted'
+                 FOR UPDATE;
+                """,
+                (allocation_id,),
+            )
+            alloc = cursor.fetchone()
+            if not alloc:
+                conn.rollback()
+                return jsonify({
+                    "success": False,
+                    "error_message": "Accepted donor allocation not found.",
+                }), 404
+
+            cursor.execute(
+                "SELECT donation_id FROM Donation WHERE allocation_id = %s LIMIT 1;",
+                (allocation_id,),
+            )
+            if cursor.fetchone():
+                conn.rollback()
+                return jsonify({
+                    "success": False,
+                    "error_message": "Donation has already been recorded for this donor.",
+                }), 409
+
+            if donated:
+                units = int(alloc["units_offered"] or 1)
+                cursor.execute(
+                    """
+                    INSERT INTO Donation (allocation_id, units_donated, donation_date, donation_status)
+                    VALUES (%s, %s, CURDATE(), 'Completed');
+                    """,
+                    (allocation_id, units),
+                )
+                cursor.execute(
+                    """
+                    UPDATE Donor
+                       SET last_donation_date = CURDATE(),
+                           available = FALSE
+                     WHERE donor_id = %s;
+                    """,
+                    (alloc["donor_id"],),
+                )
+                cursor.execute(
+                    """
+                    SELECT COALESCE(SUM(dn.units_donated), 0) AS fulfilled
+                      FROM Donation dn
+                      JOIN Request_Donor rd ON rd.allocation_id = dn.allocation_id
+                     WHERE rd.request_id = %s
+                       AND dn.donation_status = 'Completed';
+                    """,
+                    (alloc["request_id"],),
+                )
+                fulfilled = int(cursor.fetchone()["fulfilled"])
+                new_status = (
+                    "Fulfilled"
+                    if fulfilled >= int(alloc["units_required"])
+                    else "Partially Fulfilled"
+                )
+                cursor.execute(
+                    """
+                    UPDATE Blood_Request
+                       SET units_fulfilled = %s,
+                           request_status = %s
+                     WHERE request_id = %s;
+                    """,
+                    (fulfilled, new_status, alloc["request_id"]),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO Donation (allocation_id, units_donated, donation_date, donation_status)
+                    VALUES (%s, 0, CURDATE(), 'Not Completed');
+                    """,
+                    (allocation_id,),
+                )
+                new_status = alloc["request_status"]
+
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "message": "Donation confirmed and donor record updated." if donated else "Recorded as not donated.",
+            "request_id": alloc["request_id"],
+            "request_status": new_status,
         })
     except pymysql.MySQLError as err:
         conn.rollback()

@@ -269,10 +269,11 @@
                         <th>Donor Full Name</th>
                         <th>Phone</th>
                         <th>Units Offered</th>
+                        <th>Confirm Donation</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr><td colspan="4" class="text-center py-3 text-muted">No donors have accepted yet.</td></tr>
+                      <tr><td colspan="5" class="text-center py-3 text-muted">No donors have accepted yet.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -292,7 +293,21 @@
                   <i class="bi bi-person-plus-fill me-2"></i>Donor Registration
                 </h5>
 
-                <form id="form-register-donor">
+                <div id="already-registered-donor" class="alert alert-success d-flex align-items-start gap-3 mb-0 {% if not registered_donor %}d-none{% endif %}">
+                  <i class="bi bi-check-circle-fill fs-4 mt-1"></i>
+                  <div>
+                    <div class="fw-bold">You've already been registered as a donor.</div>
+                    <div class="small mt-1" id="registered-donor-summary">
+                      {% if registered_donor %}
+                        Donor ID: <code>#{{ registered_donor.donor_id }}</code> &bull;
+                        {{ registered_donor.name }} ({{ registered_donor.blood_group }}) &bull;
+                        {{ registered_donor.phone }} &bull; {{ registered_donor.city }}
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+                <form id="form-register-donor" class="{% if registered_donor %}d-none{% endif %}">
                   <div class="row g-3">
                     <div class="col-md-6">
                       <label class="form-label small fw-semibold">Full Name</label>
@@ -669,18 +684,56 @@
 
           const accTbody = document.querySelector("#table-accepted-revealed tbody");
           if (!res.accepted_donors || res.accepted_donors.length === 0) {
-            accTbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">No accepted contacts yet.</td></tr>';
+            accTbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">No accepted contacts yet.</td></tr>';
           } else {
-            accTbody.innerHTML = res.accepted_donors.map(d => `
-              <tr class="table-success">
-                <td><code>#${d.donor_id}</code></td>
-                <td class="fw-bold">${d.donor_name}</td>
-                <td><code class="fs-6 text-dark">${d.donor_phone}</code></td>
-                <td><small class="text-muted">${d.units_offered || 0}</small></td>
-              </tr>
-            `).join("");
+            accTbody.innerHTML = res.accepted_donors.map(d => {
+              let confirmHtml = '';
+              if (d.donation_status === 'Completed') {
+                confirmHtml = `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Donated (${d.units_donated || 1} unit)</span>`;
+              } else if (d.donation_status === 'Not Completed') {
+                confirmHtml = '<span class="badge bg-secondary">Not Donated</span>';
+              } else {
+                confirmHtml = `
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="form-check mb-0">
+                      <input class="form-check-input" type="checkbox" id="donated-chk-${d.allocation_id}" checked>
+                      <label class="form-check-label small" for="donated-chk-${d.allocation_id}">Blood donated</label>
+                    </div>
+                    <button class="btn btn-sm btn-danger py-0 px-2" onclick="confirmDonation(${d.allocation_id})">Confirm</button>
+                  </div>
+                `;
+              }
+              return `
+                <tr class="table-success">
+                  <td><code>#${d.donor_id}</code></td>
+                  <td class="fw-bold">${d.donor_name}</td>
+                  <td><code class="fs-6 text-dark">${d.donor_phone}</code></td>
+                  <td><small class="text-muted">${d.units_offered || 0}</small></td>
+                  <td>${confirmHtml}</td>
+                </tr>
+              `;
+            }).join("");
           }
         });
+    }
+
+    function confirmDonation(allocationId) {
+      const checkbox = document.getElementById(`donated-chk-${allocationId}`);
+      const donated = checkbox ? checkbox.checked : false;
+      fetch("/api/request/confirm-donation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allocation_id: allocationId, donated: donated })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.success) {
+          refreshRequestStatus(activeRequestId);
+          loadOpenRequests();
+        } else {
+          alert(res.error_message || "Could not confirm donation.");
+        }
+      });
     }
 
     function registerDonorSubmit(e) {
@@ -709,7 +762,11 @@
       .then(r => r.json())
       .then(res => {
         if (res.success) {
-          feedback.innerHTML = `<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle-fill me-1"></i> ${res.message} (Donor ID: #${res.donor_id})</div>`;
+          document.getElementById("form-register-donor").classList.add("d-none");
+          document.getElementById("registered-donor-summary").innerHTML =
+            `Donor ID: <code>#${res.donor_id}</code> &bull; ${res.name} (${res.blood_group}) &bull; ${res.phone} &bull; ${res.city}`;
+          document.getElementById("already-registered-donor").classList.remove("d-none");
+          feedback.innerHTML = "";
         } else {
           feedback.innerHTML = `<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-octagon-fill me-1"></i> ${res.error_message}</div>`;
         }

@@ -49,14 +49,14 @@ INSERT INTO Blood_Request (
     request_id, requester_id, blood_group, units_required, city,
     units_fulfilled, urgency, pincode, request_status, created_at
 ) VALUES
-(1, 1, 'O+', 2, 'Jaipur', 1, 'Urgent', '302017', 'Partially Fulfilled', '2026-11-28 09:15:00'),
-(2, 6, 'B+', 1, 'Jaipur', 0, 'High', '302019', 'Open', '2026-11-29 08:30:00'),
-(3, 2, 'AB-', 1, 'Mumbai', 0, 'Urgent', '400069', 'Matched', '2026-11-29 07:45:00'),
-(4, 7, 'O+', 2, 'Mumbai', 2, 'Critical', '400050', 'Fulfilled', '2026-11-25 12:00:00'),
-(5, 3, 'A+', 1, 'Pune', 0, 'Normal', '411001', 'Open', '2026-11-29 10:10:00'),
-(6, 4, 'A-', 1, 'Delhi', 1, 'Urgent', '110019', 'Fulfilled', '2026-11-22 14:20:00'),
-(7, 5, 'B+', 2, 'Bengaluru', 0, 'High', '560068', 'Open', '2026-11-28 16:40:00'),
-(8, 1, 'AB+', 1, 'Jaipur', 0, 'Normal', '302015', 'Open', '2026-11-29 11:25:00');
+(1, 1, 'O+', 2, 'Jaipur', 1, '24 hours', '302017', 'Partially Fulfilled', '2026-11-28 09:15:00'),
+(2, 6, 'B+', 1, 'Jaipur', 0, '48 hours', '302019', 'Open', '2026-11-29 08:30:00'),
+(3, 2, 'AB-', 1, 'Mumbai', 0, '24 hours', '400069', 'Matched', '2026-11-29 07:45:00'),
+(4, 7, 'O+', 2, 'Mumbai', 2, '12 hours', '400050', 'Fulfilled', '2026-11-25 12:00:00'),
+(5, 3, 'A+', 1, 'Pune', 0, '4 days', '411001', 'Open', '2026-11-29 10:10:00'),
+(6, 4, 'A-', 1, 'Delhi', 1, '24 hours', '110019', 'Fulfilled', '2026-11-22 14:20:00'),
+(7, 5, 'B+', 2, 'Bengaluru', 0, '48 hours', '560068', 'Open', '2026-11-28 16:40:00'),
+(8, 1, 'AB+', 1, 'Jaipur', 0, '4 days', '302015', 'Open', '2026-11-29 11:25:00');
 
 INSERT INTO Request_Donor (
     allocation_id, request_id, donor_id, notification_status,
