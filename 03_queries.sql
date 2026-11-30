@@ -6,7 +6,7 @@ SELECT donor_id, name, blood_group, phone, email, city, pincode,
   FROM Donor
  WHERE available = TRUE
    AND blood_group = 'O+'
- ORDER BY city, name;
+ ORDER BY city, name; 
 
 -- 2. Donors with no recorded donation date, ordered by blood group and location.
 SELECT donor_id, name, blood_group, city, phone

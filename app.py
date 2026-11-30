@@ -409,10 +409,22 @@ def create_request():
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO Requester (name, phone, city) VALUES (%s, %s, %s);",
-                (name, phone, city),
+                "SELECT requester_id FROM Requester WHERE phone = %s LIMIT 1;",
+                (phone,),
             )
-            requester_id = cursor.lastrowid
+            existing = cursor.fetchone()
+            if existing:
+                requester_id = existing["requester_id"]
+                cursor.execute(
+                    "UPDATE Requester SET name = %s, city = %s WHERE requester_id = %s;",
+                    (name, city, requester_id),
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO Requester (name, phone, city) VALUES (%s, %s, %s);",
+                    (name, phone, city),
+                )
+                requester_id = cursor.lastrowid
             cursor.execute(
                 """
                 INSERT INTO Blood_Request
@@ -474,7 +486,7 @@ def expand_search():
     remaining_units = max(
         0, int(blood_request["units_required"]) - int(blood_request["units_fulfilled"] or 0)
     )
-    target_count = min(min_contacts, remaining_units)
+    target_count = remaining_units + 3 if remaining_units > 0 else 0
     compatible_groups = COMPATIBLE_DONOR_GROUPS[blood_request["blood_group"]]
     group_placeholders = ", ".join(["%s"] * len(compatible_groups))
     conn = db.get_connection(autocommit=False)
