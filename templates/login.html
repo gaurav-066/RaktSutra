@@ -80,6 +80,16 @@
     const loginView = document.getElementById("login-view");
     const registerView = document.getElementById("register-view");
 
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          sessionStorage.setItem("user_lat", pos.coords.latitude);
+          sessionStorage.setItem("user_lng", pos.coords.longitude);
+        },
+        () => {}
+      );
+    }
+
     const showMessage = (message, success = false) => {
       feedback.className = `small mt-3 ${success ? "text-success" : "text-danger"}`;
       feedback.textContent = message;

@@ -466,6 +466,15 @@
     let physicalCheckAnswers = null;
 
     document.addEventListener("DOMContentLoaded", function () {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            sessionStorage.setItem("user_lat", pos.coords.latitude);
+            sessionStorage.setItem("user_lng", pos.coords.longitude);
+          },
+          () => {}
+        );
+      }
       loadPresets();
       loadOpenRequests();
       document.getElementById("btn-signout").addEventListener("click", function () {
