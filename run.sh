@@ -1,7 +1,4 @@
 #!/bin/bash
-# =====================================================================
-# RaktSutra - Database & Dashboard Launcher
-# =====================================================================
 
 set -e
 
@@ -16,15 +13,12 @@ echo "========================================================"
 echo "          RaktSutra - Blood Network System              "
 echo "========================================================"
 
-# Function to test MySQL connection
 try_mysql_query() {
     local cmd="$1"
-    # Try system MySQL first (socket / 3306)
     if mysql -u root -e "$cmd" >/dev/null 2>&1; then
         echo "system"
         return 0
     fi
-    # Try local socket
     if mysql -u root -S "$LOCAL_SOCKET" -e "$cmd" >/dev/null 2>&1; then
         echo "local"
         return 0
@@ -32,7 +26,6 @@ try_mysql_query() {
     return 1
 }
 
-# Determine MySQL connection mode
 MYSQL_MODE=""
 if try_mysql_query "SELECT 1;" >/dev/null 2>&1; then
     MYSQL_MODE=$(try_mysql_query "SELECT 1;")
@@ -46,7 +39,6 @@ else
     echo "[*] Launching local mysqld daemon (socket: $LOCAL_SOCKET, port: $LOCAL_PORT)..."
     /usr/sbin/mysqld --no-defaults --datadir="$LOCAL_DATA_DIR" --socket="$LOCAL_SOCKET" --port="$LOCAL_PORT" --pid-file="/tmp/raktkhoj_mysql.pid" --bind-address=127.0.0.1 >/dev/null 2>&1 &
     
-    # Wait for mysqld socket to become ready
     for i in {1..15}; do
         if [ -S "$LOCAL_SOCKET" ] && mysql -u root -S "$LOCAL_SOCKET" -e "SELECT 1;" >/dev/null 2>&1; then
             MYSQL_MODE="local"
@@ -62,8 +54,6 @@ if [ -z "$MYSQL_MODE" ]; then
     exit 1
 fi
 
-# Ensure the schema is applied on every launch so new tables are added to
-# existing databases as well as fresh installations.
 MYSQL_CMD="mysql -u root"
 if [ "$MYSQL_MODE" = "local" ]; then
     MYSQL_CMD="mysql -u root -S $LOCAL_SOCKET"
@@ -79,7 +69,6 @@ else
     echo "[+] Database 'BloodBank' is populated ($DONOR_COUNT donors registered)."
 fi
 
-# Ensure Python virtual environment and dependencies
 if [ ! -f "venv/bin/python3" ]; then
     echo "[*] Initializing Python virtual environment..."
     python3 -m venv venv

@@ -25,24 +25,20 @@ def get_connection(autocommit=True):
     password = db_cfg.get("password", "")
     database = db_cfg.get("database", "BloodBank")
 
-    attempts = []  # list of (label, kwargs)
+    attempts = []
 
-    # 1. Primary unix_socket
     sock = db_cfg.get("unix_socket")
     if sock and os.path.exists(sock):
         attempts.append(("primary unix_socket", {"unix_socket": sock, "user": user, "password": password, "database": database}))
 
-    # 2. Configured host:port
     host = db_cfg.get("host", "127.0.0.1")
     port = int(db_cfg.get("port", 3306))
     attempts.append((f"host {host}:{port}", {"host": host, "port": port, "user": user, "password": password, "database": database}))
 
-    # 3. Fallback unix_socket
     fb_sock = db_cfg.get("fallback_socket")
     if fb_sock and os.path.exists(fb_sock):
         attempts.append(("fallback unix_socket", {"unix_socket": fb_sock, "user": user, "password": password, "database": database}))
 
-    # 4. Fallback port
     fb_port = db_cfg.get("fallback_port")
     if fb_port:
         attempts.append((f"fallback port {fb_port}", {"host": host, "port": int(fb_port), "user": user, "password": password, "database": database}))
@@ -57,7 +53,6 @@ def get_connection(autocommit=True):
                 client_flag=CLIENT.MULTI_STATEMENTS
             )
             if last_err is not None:
-                # We fell back — warn so it's visible in the terminal
                 logger.warning("Connected via %s (primary failed: %s)", label, last_err)
             return conn
         except pymysql.MySQLError as e:
@@ -70,19 +65,11 @@ def get_connection(autocommit=True):
         f"Tried: {', '.join(l for l, _ in attempts)}"
     )
 
-# ---------------------------------------------------------------------------
-# Helpers that stringify non-JSON-serialisable types (Decimal, date, etc.)
-# ---------------------------------------------------------------------------
-
 def _clean(row: dict) -> dict:
     return {k: (str(v) if v is not None else None) for k, v in row.items()}
 
 def _clean_rows(rows) -> list:
     return [_clean(r) for r in rows]
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 def query(sql, params=None):
     """Execute a SELECT and return a list of dicts. Read-only helper."""

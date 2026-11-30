@@ -1,5 +1,3 @@
--- Fictional sample records for the BloodBank schema in 01_schema.sql.
--- Run after creating the schema. City and pincode values support local matching.
 USE BloodBank;
 
 START TRANSACTION;
@@ -35,7 +33,17 @@ INSERT INTO Donor (
 (16, 'Imran Ali', 'B+', 'imran.ali@example.test', TRUE, NULL, '1994-06-28', '9876510016', 'Bengaluru', '560068'),
 (17, 'Vikram Iyer', 'O-', 'vikram.iyer@example.test', FALSE, '2026-10-25', '1989-03-13', '9876510017', 'Bengaluru', '560076'),
 (18, 'Devika Shah', 'O-', 'devika.shah@example.test', FALSE, '2026-11-26', '1997-09-24', '9876510018', 'Mumbai', '400050'),
-(19, 'Rhea Menon', 'O-', 'rhea.menon@example.test', TRUE, NULL, '1993-02-18', '9876510019', 'Pune', '411038');
+(19, 'Rhea Menon', 'O-', 'rhea.menon@example.test', TRUE, NULL, '1993-02-18', '9876510019', 'Pune', '411038'),
+(20, 'Pradhyuman', 'AB+', 'pradhyuman@gmail.com', TRUE, NULL, NULL, '9876520020', 'Jaipur', NULL),
+(21, 'Dhruv Tyagi', 'A+', 'dhruv.tyagi@gmail.com', TRUE, NULL, NULL, '9876520021', 'Jaipur', NULL),
+(22, 'Rishi Jangid', 'O+', 'rishi.jangid@gmail.com', TRUE, NULL, NULL, '9876520022', 'Jaipur', NULL),
+(23, 'Pendyala Sri Vaibhav', 'O+', 'pendyala.vaibhav@gmail.com', TRUE, NULL, NULL, '9398897495', 'Jaipur', NULL),
+(24, 'Shabd', 'B+', 'shabd@gmail.com', TRUE, NULL, NULL, '9876520024', 'Jaipur', NULL),
+(25, 'Divyansh Chauhan', 'B-', 'divyansh.chauhan@gmail.com', TRUE, NULL, NULL, '9876520025', 'Jaipur', NULL),
+(26, 'Eishit', 'A+', 'eishit@gmail.com', TRUE, NULL, NULL, '9876520026', 'Jaipur', NULL),
+(27, 'Ritik', 'O+', 'ritik@gmail.com', TRUE, NULL, NULL, '9876520027', 'Jaipur', NULL),
+(28, 'Chanchal', 'AB+', 'chanchal@gmail.com', TRUE, NULL, NULL, '9876520028', 'Jaipur', NULL),
+(29, 'Bhanu Singh Khangarot', 'O+', 'bhanu.khangarot@gmail.com', TRUE, NULL, NULL, '9876520029', 'Jaipur', NULL);
 
 INSERT INTO Blood_Request (
     request_id, requester_id, blood_group, units_required, city,

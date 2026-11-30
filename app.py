@@ -4,7 +4,6 @@ import secrets
 from datetime import date
 
 from flask import Flask, jsonify, redirect, render_template, request, session
-from werkzeug.security import generate_password_hash
 
 import pymysql
 import db
@@ -106,7 +105,6 @@ def index():
 def require_login():
     public_endpoints = {
         "index",
-        "login",
         "register_account",
         "otp_login",
         "logout",
@@ -118,61 +116,43 @@ def require_login():
         return redirect("/")
 
 
-@app.route("/api/auth/login", methods=["POST"])
-def login():
-    data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    if not email:
-        return jsonify({"success": False, "error_message": "Email is required."}), 400
-
-    users = db.query(
-        "SELECT user_id, email FROM User_Account WHERE email = %s LIMIT 1;",
-        (email,),
-    )
-    if not users:
-        return jsonify({"success": False, "error_message": "No account found for that email."}), 401
-
-    session.clear()
-    session["user_id"] = users[0]["user_id"]
-    session["email"] = users[0]["email"]
-    return jsonify({"success": True, "message": "Signed in successfully."})
-
-
 @app.route("/api/auth/register", methods=["POST"])
 def register_account():
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
+    name = (data.get("name") or "").strip()
     phone = (data.get("phone") or "").strip()
-    password = data.get("password") or ""
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 100:
-        return jsonify({"success": False, "error_message": "Enter a valid email address."}), 400
+    city = (data.get("city") or "").strip()
+    if not name or len(name) > 100:
+        return jsonify({"success": False, "error_message": "Enter a valid name (max 100 characters)."}), 400
     if not re.fullmatch(r"[6-9][0-9]{9}", phone):
         return jsonify({"success": False, "error_message": "Enter a valid 10-digit Indian phone number."}), 400
-    if len(password) < 8:
-        return jsonify({"success": False, "error_message": "Password must be at least 8 characters."}), 400
+    if not city or len(city) > 100:
+        return jsonify({"success": False, "error_message": "Enter a valid city (max 100 characters)."}), 400
 
     conn = db.get_connection(autocommit=False)
     try:
         with conn.cursor() as cursor:
             cursor.execute(
                 """
-                INSERT INTO User_Account (email, phone, password_hash)
+                INSERT INTO Requester (name, phone, city)
                 VALUES (%s, %s, %s);
                 """,
-                (email, phone, generate_password_hash(password)),
+                (name, phone, city),
             )
-            user_id = cursor.lastrowid
+            requester_id = cursor.lastrowid
         conn.commit()
         session.clear()
-        session["user_id"] = user_id
-        session["email"] = email
+        session["user_id"] = requester_id
+        session["requester_id"] = requester_id
+        session["name"] = name
+        session["phone"] = phone
         return jsonify({"success": True, "message": "Account created successfully."})
     except pymysql.err.IntegrityError as err:
         conn.rollback()
         if err.args and err.args[0] == 1062:
             return jsonify({
                 "success": False,
-                "error_message": "An account with that email or phone number already exists.",
+                "error_message": "An account with that phone number already exists.",
             }), 409
         app.logger.exception("Account registration failed")
         return jsonify({"success": False, "error_message": "Account creation failed. Please try again."}), 500
@@ -195,15 +175,17 @@ def otp_login():
         return jsonify({"success": False, "error_message": "Invalid OTP."}), 401
 
     users = db.query(
-        "SELECT user_id, email FROM User_Account WHERE phone = %s LIMIT 1;",
+        "SELECT requester_id, name, phone FROM Requester WHERE phone = %s LIMIT 1;",
         (phone,),
     )
     if not users:
         return jsonify({"success": False, "error_message": "No account was found for that phone number."}), 401
 
     session.clear()
-    session["user_id"] = users[0]["user_id"]
-    session["email"] = users[0]["email"]
+    session["user_id"] = users[0]["requester_id"]
+    session["requester_id"] = users[0]["requester_id"]
+    session["name"] = users[0]["name"]
+    session["phone"] = users[0]["phone"]
     return jsonify({"success": True, "message": "Signed in successfully."})
 
 
